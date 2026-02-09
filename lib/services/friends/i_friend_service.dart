@@ -58,4 +58,16 @@ abstract class IFriendService {
   Future<bool> hasReceivedFriendRequest(String fromUserId);
 
   Future<bool> acceptFriendRequestByUserId(String fromUserId);
+
+  Future<bool> deleteFriendGroup(String groupId);
+
+  Future<bool> updateFriendGroup({
+    required String groupId,
+    String? name,
+    String? description,
+    String? iconName,
+    Color? color,
+  });
+
+  Future<List<Friend>> getFriendsList();
 }

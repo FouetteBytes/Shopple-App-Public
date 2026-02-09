@@ -10,8 +10,12 @@ import 'package:shopple/widgets/chat/modern_search_bar.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/screens/chat/new_chat_screen.dart';
 import 'package:shopple/screens/chat/chat_conversation_screen.dart';
+import 'package:shopple/screens/chat/create_group_chat_screen.dart';
+import 'package:shopple/screens/chat/chat_settings_screen.dart';
 import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import 'package:shopple/widgets/chat/chat_channel_tile.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class ModernChatScreen extends StatefulWidget {
   const ModernChatScreen({super.key});
@@ -78,7 +82,7 @@ class _ModernChatScreenState extends State<ModernChatScreen>
                     controller: _searchController,
                     hintText: 'Search conversations...',
                     onChanged: (query) {
-                      // Implement search functionality if needed
+                      ChatManagementController.instance.filterChannels(query);
                     },
                   ),
                 ),
@@ -349,65 +353,65 @@ class _ModernChatScreenState extends State<ModernChatScreen>
   }
 
   void _showChatOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.primaryBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.group_add, color: AppColors.primaryText),
+    showAppBottomSheet(
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(Icons.group_add, color: AppColors.primaryText),
+              title: Text(
+                'New Group',
+                style: GoogleFonts.lato(color: AppColors.primaryText),
+              ),
+              onTap: () {
+                Get.back();
+                Get.to(() => const CreateGroupChatScreen());
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.settings, color: AppColors.primaryText),
+              title: Text(
+                'Chat Settings',
+                style: GoogleFonts.lato(color: AppColors.primaryText),
+              ),
+              onTap: () {
+                Get.back();
+                Get.to(() => const ChatSettingsScreen());
+              },
+            ),
+            Obx(() {
+              final chatSession = ChatSessionController.instance;
+              return ListTile(
+                leading: Icon(
+                  chatSession.isConnected ? Icons.wifi_off : Icons.wifi,
+                  color: chatSession.isConnected ? Colors.red : AppColors.primaryGreen,
+                ),
                 title: Text(
-                  'New Group',
+                  chatSession.isConnected ? 'Disconnect' : 'Reconnect',
                   style: GoogleFonts.lato(color: AppColors.primaryText),
                 ),
-                onTap: () {
+                onTap: () async {
                   Get.back();
-                  // TODO: Navigate to create group screen
-                },
-              ),
-              ListTile(
-                leading: Icon(Icons.settings, color: AppColors.primaryText),
-                title: Text(
-                  'Chat Settings',
-                  style: GoogleFonts.lato(color: AppColors.primaryText),
-                ),
-                onTap: () {
-                  Get.back();
-                  // TODO: Navigate to chat settings
-                },
-              ),
-              Obx(() {
-                final chatSession = ChatSessionController.instance;
-                return ListTile(
-                  leading: Icon(
-                    chatSession.isConnected ? Icons.wifi_off : Icons.wifi,
-                    color: AppColors.primaryText,
-                  ),
-                  title: Text(
-                    chatSession.isConnected ? 'Disconnect' : 'Reconnect',
-                    style: GoogleFonts.lato(color: AppColors.primaryText),
-                  ),
-                  onTap: () {
-                    Get.back();
+                  if (chatSession.isConnected) {
+                    await chatSession.disconnectUser();
+                    LiquidSnack.info(title: 'Chat', message: 'Disconnected from chat');
+                  } else {
+                    LiquidSnack.info(title: 'Chat', message: 'Reconnecting...');
+                    await chatSession.connectUser();
                     if (chatSession.isConnected) {
-                      chatSession.disconnectUser();
-                    } else {
-                      chatSession.connectUser();
+                      LiquidSnack.success(title: 'Chat', message: 'Connected successfully');
+                      ChatManagementController.instance.refreshChannels();
                     }
-                  },
-                );
-              }),
-            ],
-          ),
-        );
-      },
+                  }
+                },
+              );
+            }),
+          ],
+        ),
+      ),
+      title: 'Chat Options',
     );
   }
 }
@@ -450,6 +454,20 @@ class _MemoizedGroupChannelWidget extends StatelessWidget {
     final colorIndex = channelName.hashCode.abs() % availableColors.length;
     final channelColor = availableColors[colorIndex];
 
+    // Extract real member data for avatars
+    final members = channel.state?.members ?? [];
+    final memberAvatars = members
+      .map((m) => {
+          'id': m.userId,
+          'name': m.user?.name ?? m.userId,
+          'image': m.user?.image,
+        })
+      .toList();
+
+    // Get last message preview
+    final lastMessage = channel.state?.lastMessage;
+    final lastMessageText = lastMessage?.text ?? '';
+
     return InkWell(
       onTap: onTap,
       child: Column(
@@ -460,12 +478,31 @@ class _MemoizedGroupChannelWidget extends StatelessWidget {
             color: channelColor,
             number: memberCount.toString(),
           ),
-          AppSpaces.verticalSpace20,
+          const SizedBox(height: 8),
           Transform.scale(
             alignment: Alignment.centerLeft,
             scale: 0.8,
-            child: buildStackedImages(numberOfMembers: memberCount.toString()),
+            child: buildStackedImages(
+              numberOfMembers: memberCount.toString(),
+              memberData: memberAvatars,
+              showCount: true,
+            ),
           ),
+          if (lastMessageText.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Text(
+                lastMessageText,
+                style: GoogleFonts.lato(
+                  color: Colors.white54,
+                  fontSize: 13,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
           AppSpaces.verticalSpace20,
         ],
       ),

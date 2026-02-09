@@ -57,10 +57,9 @@ class _ShoppingListItemWrapperState extends State<ShoppingListItemWrapper> {
         if (list.status != ListStatus.archived) {
           controller.toggleItem(item).then((ok) {
             if (!ok && mounted) {
-              LiquidSnack.show(
-                title: 'Info',
+              LiquidSnack.info(
+                title: 'Permission Required',
                 message: 'Only the assignee or editors can complete this item',
-                accentColor: AppColors.primaryAccentColor,
               );
             }
           });
@@ -186,11 +185,10 @@ class _ShoppingListItemWrapperState extends State<ShoppingListItemWrapper> {
         
         final name = list.collaborators[userId]?.displayName;
         if (context.mounted) {
-          LiquidSnack.show(
+          LiquidSnack.success(
             title: 'Assigned',
             message:
                 'Assigned to ${name != null && name.isNotEmpty ? name : userId.substring(0, 6)}',
-            accentColor: AppColors.primaryAccentColor,
           );
         }
         await CollaborativeShoppingListService.assignItemToMember(
@@ -236,11 +234,10 @@ class _ShoppingListItemWrapperState extends State<ShoppingListItemWrapper> {
               if (list.status != ListStatus.archived) {
                 final ok = await controller.toggleItem(item);
                 if (!ok && mounted) {
-                  LiquidSnack.show(
-                    title: 'Info',
+                  LiquidSnack.info(
+                    title: 'Permission Required',
                     message:
                         'Only the assignee or editors can complete this item',
-                    accentColor: AppColors.primaryAccentColor,
                   );
                   return false;
                 }

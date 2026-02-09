@@ -5,6 +5,7 @@ import 'package:shopple/controllers/ai_agent_controller.dart';
 import 'package:shopple/screens/dashboard/ai_assistant/ai_assistant_utils.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class AIAssistantHistory extends StatefulWidget {
   final AIAgentController agent;
@@ -151,6 +152,9 @@ class _AIAssistantHistoryState extends State<AIAssistantHistory> {
               );
               if (confirm == true) {
                 await widget.agent.clearHistory();
+                if (context.mounted) {
+                  LiquidSnack.success(title: 'Cleared', message: 'Chat history cleared');
+                }
               }
             },
             child: Container(

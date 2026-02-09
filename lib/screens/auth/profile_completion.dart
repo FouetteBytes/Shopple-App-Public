@@ -813,11 +813,9 @@ class _ProfileCompletionScreenState extends State<ProfileCompletionScreen>
         markProfileComplete: true,
       );
 
-      LiquidSnack.show(
+      LiquidSnack.success(
         title: 'Profile Updated',
         message: 'Your profile has been completed successfully!',
-        accentColor: AppColors.primaryAccentColor,
-        icon: Icons.check_circle_rounded,
       );
 
       // Navigate to next step in user journey

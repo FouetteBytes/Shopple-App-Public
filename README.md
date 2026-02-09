@@ -10,6 +10,42 @@ The core value proposition is helping users **find the minimum price** for groce
 
 ---
 
+## Screenshots
+
+<div align="center">
+
+| **Splash** | **Authentication** | **Profile** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/splash.png" width="250" /> | <img src="assets/readme/screenshots/auth.png" width="250" /> | <img src="assets/readme/screenshots/profile.png" width="250" /> |
+
+| **Dashboard** | **Quick Menu** | **Shopping Lists** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/dashboard.png" width="250" /> | <img src="assets/readme/screenshots/quick_menu.png" width="250" /> | <img src="assets/readme/screenshots/shopping_lists.png" width="250" /> |
+
+| **Search** | **Search Results I** | **Search Results II** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/search.png" width="250" /> | <img src="assets/readme/screenshots/search_results.png" width="250" /> | <img src="assets/readme/screenshots/search_results_1.png" width="250" /> |
+
+| **Product Details** | **Collaborative List** | **Chat** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/product_details.png" width="250" /> | <img src="assets/readme/screenshots/collaborative_list.png" width="250" /> | <img src="assets/readme/screenshots/chat.png" width="250" /> |
+
+| **Request Menu** | **New Request** | **Budget** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/product_request.png" width="250" /> | <img src="assets/readme/screenshots/product_request_1.png" width="250" /> | <img src="assets/readme/screenshots/buget.png" width="250" /> |
+
+| **AI Assistant** | **History** | **Action I** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/ai_assistant.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_history.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_1.png" width="250" /> |
+
+| **Action II** | **Action III** | **Action IV** |
+|:---:|:---:|:---:|
+| <img src="assets/readme/screenshots/ai_assistant_2.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_3.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_4.png" width="250" /> |
+
+</div>
+
+---
+
 ## Features
 
 ### Price Comparison Engine
@@ -233,6 +269,50 @@ Users can contribute to the product catalog through a structured request system.
 
 ---
 
+## Architecture Highlights
+
+### Price Comparison Flow
+
+```mermaid
+graph TD
+    A[User Search] -->|Input| B[Autocomplete]
+    B -->|Selection| C[Cloud Search <br/> fastProductSearchV2]
+    C -->|Query| D[(Price Aggregation <br/> current_prices collection)]
+    D -->|Calc| E[Cheapest Price Computation]
+    E -->|Display| F[Results with Store Badge]
+    style B fill:#f9f,stroke:#333
+    style C fill:#bbf,stroke:#333
+    style D fill:#bfb,stroke:#333
+```
+
+### Collaboration Flow
+
+```mermaid
+graph TD
+    A[Share List] -->|Invite| B[Role Assignment]
+    B -->|Write| C[(Firestore memberRoles)]
+    C -->|Trigger| D[Real-time Listeners]
+    D -->|Sync| E[UI Updates]
+    D -->|Track| F[Activity Logging]
+    F -->|Display| G[Feed Widget]
+    D -->|Signal| H[Presence Updates]
+    H -->|Show| I[Active Viewers]
+```
+
+### Product Request Flow
+
+```mermaid
+graph LR
+    A[User Report] --> B{Form Validation}
+    B -->|Valid| C[Photo Upload <br/> Firebase Storage]
+    C --> D[(Firestore Write <br/> product_requests)]
+    D --> E[Admin Review]
+    E --> F[Status Update]
+    F --> G[User Notification <br/> Request Center]
+```
+
+---
+
 ### Feature Flags and Remote Configuration
 
 Firebase Remote Config enables gradual feature rollouts:
@@ -424,86 +504,4 @@ Generate Firebase configuration via `flutterfire configure` and ensure the follo
 ```bash
 flutter test --coverage
 ```
-
----
-
-## Screenshots
-
-<div align="center">
-
-| **Splash** | **Authentication** | **Profile** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/splash.png" width="250" /> | <img src="assets/readme/screenshots/auth.png" width="250" /> | <img src="assets/readme/screenshots/profile.png" width="250" /> |
-
-| **Dashboard** | **Quick Menu** | **Shopping Lists** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/dashboard.png" width="250" /> | <img src="assets/readme/screenshots/quick_menu.png" width="250" /> | <img src="assets/readme/screenshots/shopping_lists.png" width="250" /> |
-
-| **Search** | **Search Results I** | **Search Results II** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/search.png" width="250" /> | <img src="assets/readme/screenshots/search_results.png" width="250" /> | <img src="assets/readme/screenshots/search_results_1.png" width="250" /> |
-
-| **Product Details** | **Collaborative List** | **Chat** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/product_details.png" width="250" /> | <img src="assets/readme/screenshots/collaborative_list.png" width="250" /> | <img src="assets/readme/screenshots/chat.png" width="250" /> |
-
-| **Request Menu** | **New Request** | **Budget** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/product_request.png" width="250" /> | <img src="assets/readme/screenshots/product_request_1.png" width="250" /> | <img src="assets/readme/screenshots/buget.png" width="250" /> |
-
-| **AI Assistant** | **History** | **Action I** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/ai_assistant.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_history.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_1.png" width="250" /> |
-
-| **Action II** | **Action III** | **Action IV** |
-|:---:|:---:|:---:|
-| <img src="assets/readme/screenshots/ai_assistant_2.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_3.png" width="250" /> | <img src="assets/readme/screenshots/ai_assistant_4.png" width="250" /> |
-
-</div>
-
-
-## Architecture Highlights
-
-### Price Comparison Flow
-
-```mermaid
-graph TD
-    A[User Search] -->|Input| B[Autocomplete]
-    B -->|Selection| C[Cloud Search <br/> fastProductSearchV2]
-    C -->|Query| D[(Price Aggregation <br/> current_prices collection)]
-    D -->|Calc| E[Cheapest Price Computation]
-    E -->|Display| F[Results with Store Badge]
-    style B fill:#f9f,stroke:#333
-    style C fill:#bbf,stroke:#333
-    style D fill:#bfb,stroke:#333
-```
-
-### Collaboration Flow
-
-```mermaid
-graph TD
-    A[Share List] -->|Invite| B[Role Assignment]
-    B -->|Write| C[(Firestore memberRoles)]
-    C -->|Trigger| D[Real-time Listeners]
-    D -->|Sync| E[UI Updates]
-    D -->|Track| F[Activity Logging]
-    F -->|Display| G[Feed Widget]
-    D -->|Signal| H[Presence Updates]
-    H -->|Show| I[Active Viewers]
-```
-
-### Product Request Flow
-
-```mermaid
-graph LR
-    A[User Report] --> B{Form Validation}
-    B -->|Valid| C[Photo Upload <br/> Firebase Storage]
-    C --> D[(Firestore Write <br/> product_requests)]
-    D --> E[Admin Review]
-    E --> F[Status Update]
-    F --> G[User Notification <br/> Request Center]
-```
-
-
-
 

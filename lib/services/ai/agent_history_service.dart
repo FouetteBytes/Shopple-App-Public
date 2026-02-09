@@ -91,6 +91,21 @@ class AgentHistoryService {
           addedImagesMap[phrase] = img;
         }
       }
+
+      // Collect query result images from logs
+      final queryImages = <String, String>{};
+      for (final log in result.logs) {
+        if ((log.type == 'query_result' || log.type == 'remove_item') && log.meta != null) {
+          final imgUrl = log.meta!['imageUrl'] as String?;
+          final pName = log.meta!['productName'] as String?;
+          if (imgUrl != null && imgUrl.isNotEmpty) {
+            queryImages[pName ?? 'query'] = imgUrl;
+          }
+        }
+      }
+      // Merge query images into addedImages so they show in history
+      addedImagesMap.addAll(queryImages);
+
       final entry = {
         'ts': ts,
         'input': input,

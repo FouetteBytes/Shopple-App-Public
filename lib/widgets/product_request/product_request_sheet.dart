@@ -8,6 +8,7 @@ import 'package:shopple/models/product_request_model.dart';
 import 'package:shopple/models/product_model.dart';
 import 'package:shopple/services/product_request/product_request_api.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:shopple/widgets/common/liquid_snack.dart';
 import 'package:shopple/widgets/product_request/product_search_sheet.dart';
 import 'package:shopple/utils/app_logger.dart';
@@ -428,11 +429,9 @@ class _RequestFormState extends State<_RequestForm> {
   }
 
   Future<void> _searchAndTagProduct() async {
-    final result = await showModalBottomSheet<Product>(
-      context: context,
+    final result = await showAppBottomSheet<Product>(
+      const ProductSearchSheet(),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const ProductSearchSheet(),
     );
 
     if (result != null) {
@@ -578,11 +577,9 @@ class _RequestFormState extends State<_RequestForm> {
 
         if (!mounted) return;
         Navigator.of(context).pop();
-        LiquidSnack.show(
+        LiquidSnack.success(
           title: 'Request Updated',
           message: 'We saved your changes and will review them shortly.',
-          accentColor: AppColors.primaryGreen,
-          icon: Icons.check_circle_outline,
         );
       } else {
         final result = await ProductRequestService.submitRequest(
@@ -597,12 +594,9 @@ class _RequestFormState extends State<_RequestForm> {
       }
     } catch (e) {
       AppLogger.e('Error submitting product request', error: e);
-      LiquidSnack.show(
+      LiquidSnack.error(
         title: 'Submission Failed',
         message: e.toString().replaceAll('Exception: ', ''),
-        accentColor: Colors.red,
-        icon: Icons.error_outline,
-        durationSeconds: 5,
       );
     } finally {
       if (mounted) {

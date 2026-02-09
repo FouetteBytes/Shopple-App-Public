@@ -10,6 +10,8 @@ import '../../utils/modern_ux_enhancements.dart';
 import '../../values/values.dart';
 
 import 'package:shopple/widgets/common/liquid_text_field.dart';
+import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/common/liquid_glass.dart';
 
 class NoteInputWidget extends StatefulWidget {
   final ListNotesController controller;
@@ -62,44 +64,80 @@ class _NoteInputWidgetState extends State<NoteInputWidget> {
           OpenContainer(
             closedElevation: 0,
             openElevation: 0,
+            closedColor: Colors.transparent,
+            openColor: Colors.transparent,
             transitionDuration: const Duration(milliseconds: 300),
             transitionType: ContainerTransitionType.fadeThrough,
-            closedBuilder: (context, openContainer) => Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1B1E24),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
+            closedBuilder: (context, openContainer) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: LiquidGlass(
+                enableBlur: true,
+                blurSigmaX: 12,
+                blurSigmaY: 18,
+                borderRadius: 16,
+                padding: const EdgeInsets.all(12),
+                gradientColors: [
+                  const Color(0xFF1F2937).withValues(alpha: 0.82),
+                  const Color(0xFF0F172A).withValues(alpha: 0.92),
                 ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Text(
-                      'Link to an item (optional):',
-                      style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w700,
+                borderColor: Colors.white.withValues(alpha: 0.1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Icon(
+                              Icons.link_rounded,
+                              size: 16,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Link to an item (optional):',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              '${widget.availableItems.length}',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: Colors.white60,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  _buildGeneralNoteOption(),
-                  const Divider(color: Colors.white12, height: 1),
-                  _buildItemsList(),
-                ],
+                    _buildGeneralNoteOption(),
+                    const Divider(color: Colors.white12, height: 1),
+                    _buildItemsList(),
+                  ],
+                ),
               ),
             ),
-            openBuilder: (context, closeContainer) => Container(), // Not used
+            openBuilder: (context, closeContainer) => const SizedBox.shrink(), // Not used
           ),
           const SizedBox(height: 8),
         ],
@@ -320,29 +358,46 @@ class _NoteInputWidgetState extends State<NoteInputWidget> {
   }
 
   Widget _buildGeneralNoteOption() {
-    return ListTile(
-      dense: true,
-      leading: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: const Color(0xFF2A2E36),
-          borderRadius: BorderRadius.circular(10),
+    final isSelected = _selectedItem == null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: LiquidGlassButton(
+        onTap: () => _selectItem(null),
+        borderRadius: 12,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        accentColor: isSelected ? Colors.blueAccent : Colors.white,
+        borderColor: isSelected
+            ? Colors.blueAccent.withValues(alpha: 0.4)
+            : Colors.white.withValues(alpha: 0.08),
+        child: Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: const Color(0xFF2A2E36),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.note_outlined,
+                color: Colors.white54,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'General note (no item link)',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
         ),
-        child: const Icon(Icons.note_outlined, color: Colors.white54, size: 18),
       ),
-      title: Text(
-        'General note (no item link)',
-        style: GoogleFonts.inter(
-          fontSize: 14,
-          color: Colors.white,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      selected: _selectedItem == null,
-      selectedTileColor: Colors.blueAccent.withValues(alpha: 0.1),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      onTap: () => _selectItem(null),
     );
   }
 
@@ -354,51 +409,68 @@ class _NoteInputWidgetState extends State<NoteInputWidget> {
         itemCount: widget.availableItems.length,
         itemBuilder: (context, index) {
           final item = widget.availableItems[index];
+          final isSelected = _selectedItem?.id == item.id;
           return AnimatedContainer(
             duration: Duration(milliseconds: 200 + (index * 50)),
             curve: Curves.easeOutCubic,
-            child: ListTile(
-              dense: true,
-              leading: _ModernItemThumb(item: item),
-              title: Text(
-                item.name,
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: LiquidGlassButton(
+                onTap: () => _selectItem(item),
+                borderRadius: 12,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                accentColor: isSelected ? Colors.blueAccent : Colors.white,
+                borderColor: isSelected
+                    ? Colors.blueAccent.withValues(alpha: 0.4)
+                    : Colors.white.withValues(alpha: 0.08),
+                child: Row(
+                  children: [
+                    _ModernItemThumb(item: item),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              color: Colors.white,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (item.notes.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                item.notes,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: Colors.white54,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (item.isCompleted)
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: Colors.greenAccent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Icons.check,
+                          color: Colors.greenAccent,
+                          size: 14,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              subtitle: item.notes.isNotEmpty
-                  ? Text(
-                      item.notes,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        color: Colors.white54,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    )
-                  : null,
-              trailing: item.isCompleted
-                  ? Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.greenAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Icon(
-                        Icons.check,
-                        color: Colors.greenAccent,
-                        size: 14,
-                      ),
-                    )
-                  : null,
-              selected: _selectedItem?.id == item.id,
-              selectedTileColor: Colors.blueAccent.withValues(alpha: 0.1),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-              onTap: () => _selectItem(item),
             ),
           );
         },

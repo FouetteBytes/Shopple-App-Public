@@ -2,7 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import '../../common/liquid_glass.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
+import '../../../services/user_service.dart';
+import '../../../services/user/user_profile_stream_service.dart';
+import '../../unified_profile_avatar.dart';
 
 class ItemAssignmentHistorySheet extends StatelessWidget {
   final String listId;
@@ -18,27 +21,21 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
     required String listId,
     required String itemId,
   }) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      ItemAssignmentHistorySheet(listId: listId, itemId: itemId),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) =>
-          ItemAssignmentHistorySheet(listId: listId, itemId: itemId),
+      maxHeightFactor: 0.7,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlass(
-      borderRadius: 20,
-      enableBlur: true,
-      padding: const EdgeInsets.only(bottom: 10),
-      child: SizedBox(
+    return SizedBox(
         height: MediaQuery.of(context).size.height * 0.6,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Row(
                 children: [
                   Text(
@@ -48,11 +45,6 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       fontSize: 16,
                     ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white),
                   ),
                 ],
               ),
@@ -85,6 +77,20 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
                         DateTime.fromMillisecondsSinceEpoch(0);
                     return tb.compareTo(ta);
                   });
+
+                  // Prefetch user profiles for all actors and targets in the history
+                  final userIds = <String>{};
+                  for (final h in rawHistory) {
+                    final uid = (h['userId'] ?? '').toString();
+                    final target = (h['newValue'] ?? '').toString();
+                    if (uid.isNotEmpty) userIds.add(uid);
+                    if (target.isNotEmpty && target.length > 8) userIds.add(target);
+                  }
+                  if (userIds.isNotEmpty) {
+                    UserService.prefetch(userIds.toList());
+                    UserProfileStreamService.instance.prefetchUsers(userIds.toList());
+                  }
+
                   if (rawHistory.isEmpty) {
                     return Center(
                       child: Text(
@@ -102,15 +108,46 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final h = rawHistory[index];
                       final action = (h['actionType'] ?? '').toString();
-                      final who = (h['userName'] ?? 'Someone').toString();
+                      final actorId = (h['userId'] ?? '').toString();
+                      final actorName = _resolveDisplayName(
+                        actorId,
+                        fallback: (h['userName'] ?? 'Someone').toString(),
+                      );
                       final when = (h['timestamp'] as Timestamp?)?.toDate();
                       final subtitle = _subtitleFor(action, h);
-                      final icon = _iconFor(action);
                       final color = _colorFor(action);
                       return ListTile(
-                        leading: Icon(icon, color: color),
+                        leading: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ClipOval(
+                              child: UnifiedProfileAvatar(
+                                userId: actorId.isNotEmpty ? actorId : null,
+                                radius: 20,
+                                enableCache: true,
+                              ),
+                            ),
+                            Positioned(
+                              bottom: -2,
+                              right: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(2),
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.black, width: 1.5),
+                                ),
+                                child: Icon(
+                                  _iconFor(action),
+                                  color: Colors.white,
+                                  size: 10,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         title: Text(
-                          '$who ${_verbFor(action)}',
+                          '$actorName ${_verbFor(action)}',
                           style: GoogleFonts.inter(color: Colors.white),
                         ),
                         subtitle: Text(
@@ -137,8 +174,40 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
+  }
+
+  String _resolveDisplayName(String userId, {String? fallback}) {
+    if (userId.isEmpty) return fallback ?? 'Someone';
+
+    // Try live profile data first
+    final data = UserProfileStreamService.instance.getCached(userId);
+    if (data != null) {
+      final display = (data['displayName'] as String?)?.trim();
+      if (display != null && display.isNotEmpty) return display;
+      final first = (data['firstName'] as String?)?.trim();
+      final last = (data['lastName'] as String?)?.trim();
+      if (first != null && first.isNotEmpty) {
+        return last != null && last.isNotEmpty ? '$first $last' : first;
+      }
+    }
+
+    // Try UserService cache
+    final cached = UserService.maybeGet(userId);
+    if (cached != null &&
+        cached.displayName.isNotEmpty &&
+        cached.displayName != 'Unknown') {
+      return cached.displayName;
+    }
+
+    // Use fallback name from Firestore history record
+    if (fallback != null &&
+        fallback.isNotEmpty &&
+        fallback.toLowerCase() != 'unknown') {
+      return fallback;
+    }
+
+    return userId.length > 8 ? '${userId.substring(0, 8)}...' : userId;
   }
 
   String _verbFor(String action) {
@@ -162,7 +231,9 @@ class ItemAssignmentHistorySheet extends StatelessWidget {
     switch (action) {
       case 'assigned':
       case 'reassigned':
-        return 'Assigned to ${h['newValue'] ?? ''}';
+        final targetId = (h['newValue'] ?? '').toString();
+        final targetName = _resolveDisplayName(targetId);
+        return 'Assigned to $targetName';
       case 'unassigned':
         return 'Assignment cleared';
       case 'notes_updated':

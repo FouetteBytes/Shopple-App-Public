@@ -58,7 +58,7 @@ class CollaborativeShoppingListService {
         'joinedAt': timestamp,
         'invitedBy': currentUser.uid,
         'permissions': _getPermissionsForRole(role),
-        'displayName': userData['displayName'] ?? 'Unknown',
+        'displayName': _displayNameFromUserData(userData),
         'profilePicture': userData['photoURL'],
         'isActive': false,
         'lastActive': timestamp,
@@ -243,7 +243,7 @@ class CollaborativeShoppingListService {
         'joinedAt': timestamp,
         'invitedBy': currentUser.uid,
         'permissions': _getPermissionsForRole('member'),
-        'displayName': assigneeData['displayName'] ?? 'Unknown',
+        'displayName': _displayNameFromUserData(assigneeData),
         'profilePicture': assigneeData['photoURL'],
         'isActive': false,
         'lastActive': timestamp,
@@ -878,6 +878,30 @@ class CollaborativeShoppingListService {
       default:
         return 'viewer';
     }
+  }
+
+  static String _displayNameFromUserData(
+    Map<String, dynamic> data, {
+    String fallback = 'Unknown',
+  }) {
+    final displayName = (data['displayName'] as String?)?.trim();
+    if (displayName != null && displayName.isNotEmpty) return displayName;
+
+    final firstName = (data['firstName'] as String?)?.trim();
+    final lastName = (data['lastName'] as String?)?.trim();
+    if (firstName != null && firstName.isNotEmpty) {
+      if (lastName != null && lastName.isNotEmpty) {
+        return '$firstName $lastName';
+      }
+      return firstName;
+    }
+
+    final fullName =
+        (data['fullName'] as String?)?.trim() ??
+        (data['name'] as String?)?.trim();
+    if (fullName != null && fullName.isNotEmpty) return fullName;
+
+    return fallback;
   }
 
   /// Integrate with existing friends system

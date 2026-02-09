@@ -16,6 +16,7 @@ import '../../services/shopping_lists/shopping_list_service.dart';
 import '../../services/shopping_lists/shopping_list_cache.dart';
 
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class ShoppingListsScreen extends StatefulWidget {
   const ShoppingListsScreen({super.key});
@@ -240,6 +241,7 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen>
     // Lower aspect ratio for grid cards to accommodate budget progress bar and prevent overflow
     final aspectRatio = width < 400 ? 0.65 : 0.7;
     return GridView.builder(
+      padding: const EdgeInsets.only(bottom: 120),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: crossAxisCount,
         crossAxisSpacing: 16,
@@ -262,6 +264,7 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen>
 
   Widget _buildListView(BuildContext context, List<ShoppingList> lists) {
     return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 120),
       itemCount: lists.length,
       itemBuilder: (context, index) {
         return ShoppingListCardHorizontal(
@@ -354,21 +357,11 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen>
       try {
         await ShoppingListService.deleteShoppingList(list.id);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${list.name} deleted'),
-              backgroundColor: Colors.redAccent,
-            ),
-          );
+          LiquidSnack.success(title: 'Deleted', message: '${list.name} deleted');
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to delete list: $e'),
-              backgroundColor: Colors.redAccent,
-            ),
-          );
+          LiquidSnack.error(title: 'Error', message: 'Failed to delete list: $e');
         }
       }
     }
@@ -389,25 +382,16 @@ class _ShoppingListsScreenState extends State<ShoppingListsScreen>
       );
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              newStatus == ListStatus.archived
-                  ? '${list.name} archived'
-                  : '${list.name} unarchived',
-            ),
-            backgroundColor: Colors.orangeAccent,
-          ),
+        LiquidSnack.success(
+          title: newStatus == ListStatus.archived ? 'Archived' : 'Unarchived',
+          message: newStatus == ListStatus.archived
+              ? '${list.name} archived'
+              : '${list.name} unarchived',
         );
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update list: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Failed to update list: $e');
       }
     }
   }

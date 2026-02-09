@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shopple/models/budget/budget_analytics_model.dart';
 import 'package:shopple/models/budget/budget_cadence.dart';
 import 'package:shopple/models/budget/budget_period.dart';
@@ -9,10 +11,38 @@ import 'package:shopple/services/shopping_lists/shopping_list_service.dart';
 
 class BudgetAnalyticsService {
   BudgetAnalyticsService({Duration? cacheTtl})
-    : _cacheTtl = cacheTtl ?? const Duration(minutes: 5);
+    : _cacheTtl = cacheTtl ?? const Duration(seconds: 30);
 
   final Duration _cacheTtl;
   final Map<String, _ItemCacheEntry> _itemCache = {};
+
+  /// Fetch the active global budget goal, if any.
+  Future<({double amount, BudgetCadence cadence})?>
+      _fetchGlobalBudgetGoal() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .collection('budget_goals')
+          .where('type', isEqualTo: 'global')
+          .where('isActive', isEqualTo: true)
+          .limit(1)
+          .get();
+      if (snap.docs.isNotEmpty) {
+        final data = snap.docs.first.data();
+        final amount = (data['amount'] as num?)?.toDouble();
+        final cadence = BudgetCadenceStorage.fromStorage(
+          data['cadence']?.toString(),
+        );
+        if (amount != null) {
+          return (amount: amount, cadence: cadence);
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
   Future<BudgetAnalyticsSnapshot> buildSnapshot(
     List<ShoppingList> lists,
@@ -173,6 +203,25 @@ class BudgetAnalyticsService {
           ..sort((a, b) => b.totalSpend.compareTo(a.totalSpend));
 
     listHealth.sort((a, b) => b.utilization.compareTo(a.utilization));
+
+    // Apply global budget goal override if set by user
+    final globalGoal = await _fetchGlobalBudgetGoal();
+    if (globalGoal != null && globalGoal.amount > 0) {
+      totalBudget = globalGoal.amount;
+      // Use cadence-appropriate spending for global budget comparison
+      switch (globalGoal.cadence) {
+        case BudgetCadence.weekly:
+          totalBudgetSpent = weekToDateSpend;
+          break;
+        case BudgetCadence.monthly:
+          totalBudgetSpent = monthToDateSpend;
+          break;
+        case BudgetCadence.oneTime:
+        case BudgetCadence.none:
+          // Keep lifetime totalBudgetSpent
+          break;
+      }
+    }
 
     final overview = BudgetOverview(
       totalBudget: totalBudget,

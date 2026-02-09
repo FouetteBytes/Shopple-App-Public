@@ -39,8 +39,6 @@ class GeminiLLMParsingProvider implements AgentParsingProvider {
     void Function(String token)? onStream,
   }) async {
     if (!AIFeatureFlags.llmParsingEnabled) return null;
-    // Skip very short prompts to save cost.
-    if (input.trim().split(RegExp(r'\s+')).length < 3) return null;
     final sanitized = PIISanitizer.redact(input);
     final prompt = _buildParsingPrompt(sanitized);
 
@@ -81,6 +79,9 @@ class GeminiLLMParsingProvider implements AgentParsingProvider {
           decoded['createList'] == true &&
           listName != null &&
           listName.isNotEmpty;
+      // Intent classification from LLM
+      final intent = (decoded['intent'] as String?)?.trim();
+      final queryProductPhrase = (decoded['queryProductPhrase'] as String?)?.trim();
       final itemsRaw = decoded['items'];
       final List<String> items = itemsRaw is List
           ? itemsRaw
@@ -89,7 +90,7 @@ class GeminiLLMParsingProvider implements AgentParsingProvider {
                 .where((e) => e.isNotEmpty)
                 .toList()
           : <String>[];
-      if (listName == null && items.isEmpty) return null;
+      if (listName == null && items.isEmpty && intent == null) return null;
       // Attempt budget & date fields if LLM returns them (future-proof), else null
       double? budget;
       if (decoded['budget'] is num) {
@@ -122,6 +123,8 @@ class GeminiLLMParsingProvider implements AgentParsingProvider {
         startDate: startDate,
         endDate: endDate,
         itemQuantities: itemQuantities,
+        intent: intent,
+        queryProductPhrase: queryProductPhrase,
       );
     } catch (_) {
       return null;
@@ -130,19 +133,29 @@ class GeminiLLMParsingProvider implements AgentParsingProvider {
 
   String _buildParsingPrompt(String userInput) {
     return 'You are a strict JSON producing parser for a shopping list assistant.\n'
-        'Extract from USER INPUT: optional list name, whether a list should be created, item phrases, OPTIONAL budget limit (number), OPTIONAL date range (start & end).\n'
+        'Extract from USER INPUT: the intent, optional list name, whether a list should be created, item phrases, OPTIONAL budget limit (number), OPTIONAL date range (start & end).\n'
         'Rules:\n'
         '- Return ONLY a JSON object, no markdown, no commentary.\n'
-        '- JSON schema: {"listName": String|null, "createList": Boolean, "items": [String], "budget": Number|null, "startDate": String|null, "endDate": String|null, "itemQuantities": {String: Number}|null }\n'
+        '- JSON schema: {"intent": String, "queryProductPhrase": String|null, "listName": String|null, "createList": Boolean, "items": [String], "budget": Number|null, "startDate": String|null, "endDate": String|null, "itemQuantities": {String: Number}|null }\n'
+        '- intent: classify the primary intent. MUST be one of these exact values:\n'
+        '  * "create_list" - user wants to create a new shopping list\n'
+        '  * "add_items" - user wants to add products to a list (default for plain product names like "milk, eggs")\n'
+        '  * "price_query" - user asks about the price/cost of a product\n'
+        '  * "availability_check" - user asks if/where a product is available, which stores have it\n'
+        '  * "compare_prices" - user wants to compare prices across stores\n'
+        '  * "remove_item" - user wants to remove/delete an item from a list\n'
+        '  * "list_item_count" - user asks how many items are in a list\n'
+        '  * "show_list_items" - user asks what items are in a list\n'
+        '  * "product_list_count" - user asks in how many lists a product appears\n'
+        '  * "general" - none of the above / general question\n'
+        '- queryProductPhrase: for query intents (price_query, availability_check, compare_prices, remove_item, product_list_count), extract the product/item name being queried. null for non-query intents.\n'
         '- listName: name of list if user asks to create or references one (e.g. "create a new list called dinner" -> "Dinner"). Capitalize first letter.\n'
         '- createList: true only if user explicitly requests creation (words like create/make/new list/start a list).\n'
-        '- items: individual product phrases to attempt to add. Split on commas + conjunctions. Remove filler words (please, kindly).\n'
-        '- itemQuantities: map each original item phrase (exact string from items array) to an integer quantity ONLY when user clearly specifies a number or words like "a dozen" (12), "a couple of" (2), "a few" (4 default), "several" (6). Omit or set null when unspecified.\n'
-        '- budget: numeric value (no currency symbol) if user sets a budget / limit / cap (e.g. "\$50 budget" => 50). If multiple numbers, choose one closest to the word budget/limit. If none, null.\n'
-        '- Date range: detect phrases like "from 5/9 to 7/9", "from monday to wednesday", "next week", "this weekend", "next weekend".\n'
-        '- startDate/endDate: ISO format YYYY-MM-DD. For single day like "on 5/9" set both startDate & endDate to that day. If only one boundary present, leave the missing one null.\n'
+        '- items: individual product phrases to attempt to add. Split on commas + conjunctions. Remove filler words. For query intents, leave empty.\n'
+        '- itemQuantities: map each original item phrase to an integer quantity ONLY when user clearly specifies a number or words like "a dozen" (12). Omit when unspecified.\n'
+        '- budget: numeric value if user sets a budget / limit / cap. null otherwise.\n'
+        '- Date range: detect phrases like "from 5/9 to 7/9", "next week". ISO YYYY-MM-DD.\n'
         '- If brand specific item like "coca cola" include as is.\n'
-        '- If user says "a meat type" interpret as a generic item phrase "meat".\n'
         '- If user references an existing list without create verbs, listName may appear but createList should be false.\n'
         'USER INPUT: $userInput\nReturn JSON now.';
   }

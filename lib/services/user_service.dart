@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 class UserService {
@@ -30,35 +31,65 @@ class UserService {
   }
 
   static Future<UserInfo> _fetch(String userId) async {
-    await Future.delayed(const Duration(milliseconds: 60));
+    try {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(userId).get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        String displayName = (data['displayName'] as String?)?.trim() ?? '';
+        if (displayName.isEmpty) {
+          final firstName = (data['firstName'] as String?)?.trim();
+          final lastName = (data['lastName'] as String?)?.trim();
+          if (firstName != null && firstName.isNotEmpty) {
+            displayName = lastName != null && lastName.isNotEmpty
+                ? '$firstName $lastName'
+                : firstName;
+          } else {
+            final fullName =
+                (data['fullName'] as String?)?.trim() ??
+                (data['name'] as String?)?.trim() ??
+                '';
+            if (fullName.isNotEmpty) {
+              displayName = fullName;
+            }
+          }
+        }
+        if (displayName.isEmpty) {
+          displayName = 'User';
+        }
+        final info = UserInfo(
+          id: userId,
+          displayName: displayName,
+          email: data['email'] ?? (userId.contains('@') ? userId : '$userId@example.com'),
+          avatarUrl: data['photoURL'],
+        );
+        _cache[userId] = info;
+                 
+        if (info.avatarUrl != null) {
+          _avatarUrlLru[userId] = info.avatarUrl;
+          if (_avatarUrlLru.length > _maxAvatarEntries) {
+            _avatarUrlLru.remove(_avatarUrlLru.keys.first);
+          }
+        }
+        revision.value++; // Notify listeners.
+        return info;
+      }
+    } catch (e) {
+      debugPrint('Error fetching user info for $userId: $e');
+    }
+
+    // Fallback if fetch fails or doc doesn't exist
     final info = UserInfo(
       id: userId,
-      displayName: _generateDisplayName(userId),
+      displayName: 'User',
       email: userId.contains('@') ? userId : '$userId@example.com',
       avatarUrl: null,
     );
     _cache[userId] = info;
     _inFlight.remove(userId);
-    if (info.avatarUrl != null) {
-      _avatarUrlLru[userId] = info.avatarUrl;
-      if (_avatarUrlLru.length > _maxAvatarEntries) {
-        _avatarUrlLru.remove(_avatarUrlLru.keys.first);
-      }
-    }
-    revision.value++; // Notify listeners.
+    revision.value++;
     return info;
   }
 
-  static String _generateDisplayName(String userId) {
-    final names = [
-      'Alex Chen',
-      'Sam Rivera',
-      'Jordan Taylor',
-      'Casey Morgan',
-      'Riley Parker',
-    ];
-    return names[userId.hashCode.abs() % names.length];
-  }
 
   static void clearCache() => _cache.clear();
 

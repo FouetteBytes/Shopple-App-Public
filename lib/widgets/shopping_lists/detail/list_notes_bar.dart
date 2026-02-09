@@ -130,6 +130,7 @@ class ListNotesBar extends StatelessWidget {
         listColor: controller.list.colorTheme,
         initialNotes: controller.prefetchedNotes,
       ),
+      title: 'List Notes',
       isScrollControlled: true,
       maxHeightFactor: 0.88,
     );

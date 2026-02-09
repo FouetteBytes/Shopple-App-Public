@@ -6,6 +6,8 @@ import 'package:shopple/widgets/onboarding/labelled_option.dart';
 
 import '../../widgets/shopping_lists/create_shopping_list_sheet.dart';
 import '../../widgets/product_request/product_request_sheet.dart';
+import '../../widgets/budget/budget_settings_sheet.dart';
+import '../../screens/dashboard/timeline.dart';
 
 class DashboardAddBottomSheet extends StatelessWidget {
   const DashboardAddBottomSheet({super.key});
@@ -28,9 +30,19 @@ class DashboardAddBottomSheet extends StatelessWidget {
                 callback: _createShoppingList,
               ),
               LabelledOption(
-                label: 'Add Item to List',
-                icon: Icons.add_shopping_cart,
-                callback: _addItem,
+                label: 'AI Assistant',
+                icon: Icons.auto_awesome,
+                callback: _openAIAssistant,
+              ),
+              LabelledOption(
+                label: 'AI Vision Search',
+                icon: Icons.camera_alt_outlined,
+                callback: _openAIVision,
+              ),
+              LabelledOption(
+                label: 'Set Budget Goal',
+                icon: Icons.account_balance_wallet_outlined,
+                callback: () => _openBudget(context),
               ),
               LabelledOption(
                 label: 'Request a Product',
@@ -38,14 +50,9 @@ class DashboardAddBottomSheet extends StatelessWidget {
                 callback: _requestProduct,
               ),
               LabelledOption(
-                label: 'Scan Barcode',
-                icon: Icons.qr_code_scanner,
-                callback: _scanBarcode,
-              ),
-              LabelledOption(
-                label: 'Price Comparison',
-                icon: Icons.compare_arrows,
-                callback: _priceComparison,
+                label: 'Friends & Chat',
+                icon: Icons.people_outline,
+                callback: _openFriendsChat,
               ),
             ],
           ),
@@ -64,9 +71,20 @@ class DashboardAddBottomSheet extends StatelessWidget {
     );
   }
 
-  void _addItem() {
-    // TODO: Navigate to add item screen
-    Get.back();
+  void _openAIAssistant() {
+    Get.back(); // Close sheet
+    Get.offAll(() => const Timeline(initialTab: 5)); // AI tab
+  }
+
+  void _openAIVision() {
+    Get.back(); // Close sheet
+    // Navigate to search tab where camera/AI vision is available
+    Get.offAll(() => const Timeline(initialTab: 2));
+  }
+
+  void _openBudget(BuildContext context) {
+    Get.back(); // Close sheet first
+    BudgetSettingsSheet.show(context);
   }
 
   void _requestProduct() {
@@ -77,13 +95,9 @@ class DashboardAddBottomSheet extends StatelessWidget {
     );
   }
 
-  void _scanBarcode() {
-    // TODO: Navigate to barcode scanner
-    Get.back();
-  }
-
-  void _priceComparison() {
-    // TODO: Navigate to price comparison screen
-    Get.back();
+  void _openFriendsChat() {
+    Get.back(); // Close sheet
+    // Navigate to Projects/Friends tab (index 1 → clipboard/projects)
+    Get.offAll(() => const Timeline(initialTab: 1));
   }
 }

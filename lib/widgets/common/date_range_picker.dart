@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 
 class DateRangeResult {
   final DateTime? start;
@@ -18,11 +19,8 @@ Future<DateRangeResult?> showModernDateRangePickerSheet(
   DateTime? tempStart = initialStart;
   DateTime? tempEnd = initialEnd;
 
-  return showModalBottomSheet<DateRangeResult>(
-    context: context,
-    isScrollControlled: false,
-    backgroundColor: Colors.transparent,
-    builder: (ctx) => StatefulBuilder(
+  return showAppBottomSheet<DateRangeResult>(
+    StatefulBuilder(
       builder: (ctx, setSheetState) {
         List<String> labels = const ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
         DateTime firstOfMonth = DateTime(
@@ -142,26 +140,11 @@ Future<DateRangeResult?> showModernDateRangePickerSheet(
           );
         }
 
-        return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF1F2128),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: SafeArea(
+        return SafeArea(
             top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 42,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                const SizedBox(height: 14),
                 Row(
                   children: [
                     IconButton(
@@ -221,7 +204,8 @@ Future<DateRangeResult?> showModernDateRangePickerSheet(
                       .toList(),
                 ),
                 const SizedBox(height: 4),
-                Expanded(
+                SizedBox(
+                  height: rows * 48.0,
                   child: GridView.count(
                     physics: const NeverScrollableScrollPhysics(),
                     crossAxisCount: 7,
@@ -292,10 +276,11 @@ Future<DateRangeResult?> showModernDateRangePickerSheet(
                 ),
               ],
             ),
-          ),
         );
       },
     ),
+    title: 'Select Date Range',
+    maxHeightFactor: 0.6,
   );
 }
 

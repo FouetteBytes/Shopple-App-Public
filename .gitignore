@@ -40,13 +40,11 @@ app.*.symbols
 app.*.map.json
 
 # Android Studio will place build artifacts here
-# /android/app/debug
-# /android/app/profile
-# /android/app/release
+/android/app/debug
+/android/app/profile
+/android/app/release
 
-shopple_previous
-shopple_previous_build
-product-classifier
+
 
 
 # Build outputs
@@ -70,12 +68,12 @@ android/local.properties
 # Coverage reports
 coverage/
 
-# Generated files (except test mocks which are needed)
+# Generated files
 *.g.dart
+*.mocks.dart
 *.freezed.dart
-# Note: *.mocks.dart files are included for tests to work
 
-# Firebase options (contains API keys - regenerate with flutterfire configure)
+# Firebase options
 lib/firebase_options.dart
 
 # Android signing keys
@@ -83,8 +81,10 @@ key.properties
 **/*.keystore
 **/*.jks
 
-# Cloud Functions environment (contains secrets)
-functions/.env
+doc
+doc/
+.metadata
+analysis_options.yaml
+devtools_options.yaml
+.github
 
-# Environment config with secrets (use env_config.dart.example as template)
-lib/config/env_config.dart

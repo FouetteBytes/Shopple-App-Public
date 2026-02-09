@@ -187,10 +187,12 @@ class RealtimeSpendingTracker extends StatelessWidget {
             ),
           ],
         ),
-        if (data.totalBudget <= 0 && onSetBudgetTap != null)
+        if (onSetBudgetTap != null)
           LiquidGlassButton.icon(
             onTap: onSetBudgetTap,
-            icon: Icons.add_rounded,
+            icon: data.totalBudget <= 0
+                ? Icons.add_rounded
+                : Icons.edit_rounded,
             iconColor: Colors.white,
             size: 36,
             iconSize: 18,

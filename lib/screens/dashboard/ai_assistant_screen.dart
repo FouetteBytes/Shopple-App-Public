@@ -616,97 +616,75 @@ class _AIAssistantScreenState extends State<AIAssistantScreen>
   }
 
   void _openAutoConfirmSettings() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) {
-        final options = [3, 5, 6, 10, 15, 20];
-        return Padding(
-          padding: const EdgeInsets.all(12),
-          child: LiquidGlass(
-            enableBlur: true,
-            borderRadius: 16,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            gradientColors: [
-              Colors.white.withValues(alpha: 0.10),
-              Colors.white.withValues(alpha: 0.04),
-            ],
-            borderColor: Colors.white.withValues(alpha: 0.12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final options = [3, 5, 6, 10, 15, 20];
+    showAppBottomSheet(
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-              Row(
-                children: [
-                  const Icon(Icons.timer, color: Colors.white70, size: 18),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Auto‑confirm delay',
-                    style: GoogleFonts.lato(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
+                const Icon(Icons.timer, color: Colors.white70, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  'Auto‑confirm delay',
+                  style: GoogleFonts.lato(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const Spacer(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final sec in options)
                   GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: const Icon(
-                      Icons.close,
-                      color: Colors.white54,
-                      size: 18,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final sec in options)
-                    GestureDetector(
-                      onTap: () async {
-                        setState(() => _autoConfirmDelaySec = sec);
-                        await _saveAutoConfirmPrefs();
-                        if (!mounted) return;
-                        Navigator.of(context).pop();
-                        if (_autoConfirm) {
-                          _startAutoConfirmTimer();
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(30),
+                    onTap: () async {
+                      setState(() => _autoConfirmDelaySec = sec);
+                      await _saveAutoConfirmPrefs();
+                      if (!mounted) return;
+                      Navigator.of(context).pop();
+                      if (_autoConfirm) {
+                        _startAutoConfirmTimer();
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        color: (_autoConfirmDelaySec == sec)
+                            ? Colors.greenAccent.withValues(alpha: .18)
+                            : Colors.white.withValues(alpha: .06),
+                        border: Border.all(
                           color: (_autoConfirmDelaySec == sec)
-                              ? Colors.greenAccent.withValues(alpha: .18)
-                              : Colors.white.withValues(alpha: .06),
-                          border: Border.all(
-                            color: (_autoConfirmDelaySec == sec)
-                                ? Colors.greenAccent
-                                : Colors.white12,
-                          ),
+                              ? Colors.greenAccent
+                              : Colors.white12,
                         ),
-                        child: Text(
-                          '$sec s',
-                          style: GoogleFonts.lato(
-                            color: (_autoConfirmDelaySec == sec)
-                                ? Colors.greenAccent
-                                : Colors.white70,
-                          ),
+                      ),
+                      child: Text(
+                        '$sec s',
+                        style: GoogleFonts.lato(
+                          color: (_autoConfirmDelaySec == sec)
+                              ? Colors.greenAccent
+                              : Colors.white70,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ],
-          ),
+                  ),
+              ],
+            ),
+          ],
         ),
-      );
-    },
+      ),
+      title: 'Auto‑confirm delay',
     );
   }
 }

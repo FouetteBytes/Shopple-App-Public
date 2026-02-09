@@ -6,11 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/models/budget/budget_cadence.dart';
 import 'package:shopple/models/budget/budget_goal_model.dart';
-import 'package:shopple/widgets/common/liquid_glass.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
 import 'package:shopple/widgets/common/liquid_text_field.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/widgets/common/liquid_snack.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 
 /// Bottom sheet for setting or editing a budget goal.
@@ -47,17 +47,16 @@ class BudgetSettingsSheet extends StatefulWidget {
     String? targetName,
     double? suggestedAmount,
   }) {
-    return showModalBottomSheet<BudgetGoal>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => BudgetSettingsSheet(
+    return showAppBottomSheet<BudgetGoal>(
+      BudgetSettingsSheet(
         existingGoal: existingGoal,
         initialType: initialType,
         targetId: targetId,
         targetName: targetName,
         suggestedAmount: suggestedAmount,
       ),
+      title: existingGoal != null ? 'Edit Budget' : 'Set Budget',
+      isScrollControlled: true,
     );
   }
 
@@ -105,24 +104,9 @@ class _BudgetSettingsSheetState extends State<BudgetSettingsSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final bottomPadding = MediaQuery.of(context).viewInsets.bottom;
 
-    return LiquidGlass(
-      enableBlur: true,
-      blurSigmaX: 12,
-      blurSigmaY: 20,
-      borderRadius: 24,
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: bottomPadding + 24,
-      ),
-      gradientColors: [
-        const Color(0xFF1F2937).withValues(alpha: 0.95),
-        const Color(0xFF111827).withValues(alpha: 0.98),
-      ],
-      borderColor: Colors.white.withValues(alpha: 0.1),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       child: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -130,8 +114,16 @@ class _BudgetSettingsSheetState extends State<BudgetSettingsSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(theme),
-              const SizedBox(height: 24),
+              if (widget.targetName != null) ...[
+                Text(
+                  widget.targetName!,
+                  style: GoogleFonts.lato(
+                    fontSize: 14,
+                    color: Colors.white70,
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               _buildTypeSelector(theme),
               const SizedBox(height: 20),
               _buildAmountField(theme),
@@ -148,53 +140,6 @@ class _BudgetSettingsSheetState extends State<BudgetSettingsSheet> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(ThemeData theme) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: AppColors.primaryGreen.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            isEditing ? Icons.edit_rounded : Icons.add_chart_rounded,
-            color: AppColors.primaryGreen,
-            size: 24,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                isEditing ? 'Edit Budget' : 'Set Budget',
-                style: GoogleFonts.lato(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              if (widget.targetName != null)
-                Text(
-                  widget.targetName!,
-                  style: GoogleFonts.lato(
-                    fontSize: 14,
-                    color: Colors.white70,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.close_rounded, color: Colors.white70),
-        ),
-      ],
     );
   }
 
@@ -595,6 +540,7 @@ class _BudgetSettingsSheetState extends State<BudgetSettingsSheet> {
           .delete();
 
       if (mounted) {
+        LiquidSnack.success(title: 'Deleted', message: 'Budget goal deleted');
         Navigator.pop(context);
       }
     } catch (e) {

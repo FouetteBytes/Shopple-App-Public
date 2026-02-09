@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shopple/values/values.dart';
-import 'package:shopple/widgets/buttons/primary_buttons.dart';
-import 'package:shopple/widgets/buttons/text_button.dart';
 import 'package:shopple/widgets/onboarding/toggle_option.dart';
 
 class DashboardSettingsBottomSheet extends StatelessWidget {
@@ -30,39 +28,26 @@ class DashboardSettingsBottomSheet extends StatelessWidget {
           icon: Icons.shopping_cart_outlined,
         ),
         ToggleLabelOption(
-          label: '    Low Stock Alert',
-          notifierValue: totalDueNotifier,
-          icon: Icons.inventory_2,
-        ),
-        ToggleLabelOption(
           label: '    Items Purchased',
           notifierValue: totalCompletedNotifier,
           icon: Icons.check_circle,
         ),
         ToggleLabelOption(
-          label: '    Budget Tracker',
+          label: '    Budget Remaining',
           notifierValue: workingOnNotifier,
-          icon: Icons.monetization_on,
+          icon: Icons.account_balance_wallet_outlined,
         ),
-        const SizedBox(height: 20),
+        ToggleLabelOption(
+          label: '    Budget Summary',
+          notifierValue: totalDueNotifier,
+          icon: Icons.analytics_outlined,
+        ),
+        const SizedBox(height: 16),
         Padding(
-          padding: const EdgeInsets.only(right: 20.0, left: 20.0, bottom: 20.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: AppTextButton(buttonText: 'Clear All', buttonSize: 16),
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                flex: 2,
-                child: AppPrimaryButton(
-                  buttonHeight: 60,
-                  buttonWidth: 160,
-                  buttonText: "Save Changes",
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+          child: Text(
+            'Changes take effect instantly',
+            style: TextStyle(color: Colors.white38, fontSize: 12),
           ),
         ),
       ],

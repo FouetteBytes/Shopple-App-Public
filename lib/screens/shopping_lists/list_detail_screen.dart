@@ -9,6 +9,7 @@ import 'package:shopple/services/shopping_lists/shopping_list_cache.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
 import 'package:shopple/widgets/common/liquid_text_field.dart';
+import 'package:shopple/widgets/common/draggable_ai_button.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/widgets/pricing/current_price_consumer.dart';
@@ -23,7 +24,7 @@ import 'package:shopple/widgets/shopping_lists/detail/list_detail_header.dart';
 import 'package:shopple/widgets/shopping_lists/detail/add_item_form.dart';
 import 'package:shopple/widgets/shopping_lists/detail/shopping_items_list.dart';
 import 'package:shopple/widgets/shopping_lists/detail/list_notes_bar.dart';
-import 'ai_list_assistant_sheet.dart';
+import 'package:shopple/screens/shopping_lists/ai_list_assistant_sheet.dart';
 
 class ListDetailScreen extends StatefulWidget {
   final ShoppingList shoppingList;
@@ -62,12 +63,16 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
   }
 
   void _openAISheet() {
+    final sheetHeight = MediaQuery.of(context).size.height * 0.78;
     showAppBottomSheet(
-      const AIListAssistantSheet(),
+      AIListAssistantSheet(
+        listId: widget.shoppingList.id,
+        listName: widget.shoppingList.name,
+      ),
       title: 'AI Assistant',
       isScrollControlled: true,
-      maxHeightFactor: 0.82,
-      
+      height: sheetHeight,
+      maxHeightFactor: 0.85,
     );
   }
 
@@ -468,12 +473,6 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
             }
             
             return Scaffold(
-              floatingActionButton: FloatingActionButton.extended(
-                onPressed: _openAISheet,
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('AI Assist'),
-                backgroundColor: HexColor.fromHex(_controller.list.colorTheme),
-              ),
               body: Stack(
                 children: [
                   // background gradient / legacy style
@@ -842,6 +841,12 @@ class _ListDetailScreenState extends State<ListDetailScreen> {
                     right: 0,
                     bottom: 0,
                     child: ListNotesBar(controller: _controller),
+                  ),
+                  
+                  // Draggable AI Assistant button
+                  DraggableAIButton(
+                    onTap: _openAISheet,
+                    isExpanded: true,
                   ),
                 ],
               ),

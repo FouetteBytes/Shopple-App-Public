@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:get/get.dart';
 import 'package:shopple/services/user/user_status_service.dart';
 import 'presence/presence_service.dart';
+import 'package:shopple/services/presence/i_presence_service.dart';
 import 'package:shopple/controllers/chat/chat_session_controller.dart';
 import 'package:shopple/config/env_config.dart';
 import 'package:shopple/utils/app_logger.dart';
@@ -35,6 +36,15 @@ class AppInitializer {
 
       // Initialize presence detection.
       await PresenceService.initialize();
+      // Register with GetX so controllers/UI can find it
+      if (!Get.isRegistered<IPresenceService>()) {
+         try {
+           Get.put<IPresenceService>(PresenceService.instance, permanent: true);
+         } catch (e) {
+            // In case of race condition or re-init
+            AppLogger.d("IPresenceService already registered or failed to register: $e");
+         }
+      }
 
       // Initialize User Status Service (Ban/Logout monitoring).
       Get.put(UserStatusService());

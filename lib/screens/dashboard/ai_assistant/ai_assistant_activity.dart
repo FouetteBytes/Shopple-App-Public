@@ -60,6 +60,7 @@ class _AIAssistantActivityState extends State<AIAssistantActivity> {
             widget.agent.lastResult != null &&
             !widget.agent.sessionActive) ...[
           _buildCompletionBanner(),
+          _buildQueryResultsSection(),
         ],
         if (phases.isEmpty)
           Center(
@@ -936,6 +937,282 @@ class _AIAssistantActivityState extends State<AIAssistantActivity> {
     );
   }
 
+  /// Displays query results (price, availability, compare, remove) after session completion.
+  /// Shows product cards with images, sizes, and prices when available.
+  Widget _buildQueryResultsSection() {
+    final logs = widget.agent.lastResult?.logs ?? widget.agent.logs;
+    final queryResults = logs.where((l) =>
+        l.type == 'query_result' || l.type == 'remove_item').toList();
+    if (queryResults.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: queryResults.map((log) {
+          final products = log.meta?['products'] as List<dynamic>?;
+          final isError = !log.success;
+          final accent = isError ? Colors.redAccent : Colors.greenAccent;
+
+          // If we have structured product data, show product cards
+          if (products != null && products.isNotEmpty) {
+            return _buildProductResultCards(products, accent);
+          }
+
+          // Fallback: text-only result
+          final imageUrl = log.meta?['imageUrl'] as String?;
+          final productName = log.meta?['productName'] as String?;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: LiquidGlass(
+              enableBlur: true,
+              borderRadius: 18,
+              padding: const EdgeInsets.all(14),
+              gradientColors: [
+                accent.withValues(alpha: .14),
+                accent.withValues(alpha: .04),
+              ],
+              borderColor: accent.withValues(alpha: .40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (imageUrl != null && imageUrl.isNotEmpty) ...[
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.white10,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.shopping_bag_outlined,
+                                  color: Colors.white38, size: 22),
+                            ),
+                            errorWidget: (_, __, ___) => Container(
+                              width: 48, height: 48,
+                              decoration: BoxDecoration(
+                                color: Colors.white10,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.shopping_bag_outlined,
+                                  color: Colors.white38, size: 22),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (productName != null)
+                          Expanded(
+                            child: Text(
+                              productName,
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Text(
+                    log.description,
+                    style: GoogleFonts.inter(
+                      color: isError ? Colors.redAccent : Colors.white.withValues(alpha: .85),
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// Renders structured product result cards (price/availability queries)
+  Widget _buildProductResultCards(List<dynamic> products, Color accent) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: products.map<Widget>((p) {
+          final product = p as Map<String, dynamic>;
+          final name = product['name'] as String? ?? '';
+          final imageUrl = product['imageUrl'] as String? ?? '';
+          final size = product['size'] as String? ?? '';
+          final brand = product['brand'] as String? ?? '';
+          final prices = (product['prices'] as List<dynamic>?) ?? [];
+
+          // Find best price
+          double? bestPrice;
+          for (final pr in prices) {
+            final m = pr as Map<String, dynamic>;
+            final price = (m['price'] as num?)?.toDouble();
+            if (price != null && (bestPrice == null || price < bestPrice)) {
+              bestPrice = price;
+            }
+          }
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: LiquidGlass(
+              enableBlur: true,
+              borderRadius: 16,
+              padding: const EdgeInsets.all(12),
+              gradientColors: [
+                accent.withValues(alpha: .10),
+                Colors.white.withValues(alpha: .03),
+              ],
+              borderColor: accent.withValues(alpha: .25),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Product image
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: imageUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                            placeholder: (_, __) => Container(
+                              width: 64, height: 64,
+                              color: Colors.white10,
+                              child: const Icon(Icons.shopping_bag_outlined,
+                                  color: Colors.white24, size: 28),
+                            ),
+                            errorWidget: (_, __, ___) => Container(
+                              width: 64, height: 64,
+                              color: Colors.white10,
+                              child: const Icon(Icons.shopping_bag_outlined,
+                                  color: Colors.white24, size: 28),
+                            ),
+                          )
+                        : Container(
+                            width: 64, height: 64,
+                            decoration: BoxDecoration(
+                              color: Colors.white10,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.shopping_bag_outlined,
+                                color: Colors.white24, size: 28),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Product details
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        // Size and brand chips
+                        Row(
+                          children: [
+                            if (size.isNotEmpty)
+                              Container(
+                                margin: const EdgeInsets.only(right: 6),
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .08),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(size, style: GoogleFonts.inter(
+                                  color: Colors.white60, fontSize: 11)),
+                              ),
+                            if (brand.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: .08),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(brand.toUpperCase(), style: GoogleFonts.inter(
+                                  color: Colors.white60, fontSize: 10, fontWeight: FontWeight.w600)),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        // Prices per store
+                        ...prices.map<Widget>((pr) {
+                          final m = pr as Map<String, dynamic>;
+                          final store = m['store'] as String? ?? '';
+                          final price = (m['price'] as num?)?.toDouble() ?? 0;
+                          final isBest = bestPrice != null && price == bestPrice && prices.length > 1;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  isBest ? Icons.star_rounded : Icons.store_outlined,
+                                  size: 13,
+                                  color: isBest ? Colors.amber : Colors.white38,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  _storeDisplayName(store),
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white60,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Text(
+                                  'Rs. ${price.toStringAsFixed(2)}',
+                                  style: GoogleFonts.inter(
+                                    color: isBest ? Colors.greenAccent : Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: isBest ? FontWeight.w700 : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  String _storeDisplayName(String id) {
+    switch (id.toLowerCase()) {
+      case 'keells': return 'Keells Super';
+      case 'cargills': return 'Cargills Food City';
+      case 'arpico': return 'Arpico Supercenter';
+      default: return id;
+    }
+  }
+
   Widget _buildSingleCurrentPhaseCard(List<Phase> phases) {
     Phase current = phases.first;
     for (final p in phases) {
@@ -1139,6 +1416,10 @@ class _AIAssistantActivityState extends State<AIAssistantActivity> {
           'disambiguate',
           'session_item_start',
           'search_reuse',
+          'query',
+          'query_result',
+          'remove_item',
+          'session_list_context',
         },
       ),
       PhaseDefinition(

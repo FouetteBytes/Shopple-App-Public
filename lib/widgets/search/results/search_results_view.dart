@@ -10,6 +10,7 @@ import 'package:shopple/widgets/skeleton_loader.dart';
 import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:shopple/widgets/shopping_lists/multi_add_to_lists_sheet.dart';
 import 'package:shopple/utils/app_logger.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class SearchResultsView extends StatelessWidget {
   final ProductSearchController controller;
@@ -206,13 +207,9 @@ class SearchResultsView extends StatelessWidget {
               productWithPrices.product,
             );
             if (!context.mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Saved to list')),
-            );
+            LiquidSnack.success(title: 'Saved', message: 'Saved to list');
           } catch (_) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Sign in required to save items'), backgroundColor: Colors.red),
-            );
+            LiquidSnack.error(title: 'Sign In Required', message: 'Sign in required to save items');
           }
         },
         onAddToList: () => _showAddToListDialog(context, productWithPrices),
@@ -235,29 +232,7 @@ class SearchResultsView extends StatelessWidget {
   }
 
   void _addToCart(BuildContext context, ProductWithPrices productWithPrices) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.check_circle_outline, color: Colors.white, size: 20),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                'Added "${productWithPrices.product.name}" to cart',
-                style: GoogleFonts.poppins(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: Colors.green,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    LiquidSnack.success(title: 'Added to Cart', message: 'Added "${productWithPrices.product.name}" to cart');
     AppLogger.d('Added to cart: ${productWithPrices.product.name}');
   }
 

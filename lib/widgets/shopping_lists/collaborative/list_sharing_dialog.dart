@@ -3,10 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
 import '../../../services/friends/friend_service.dart';
 import '../../../models/friends/friend.dart';
-import '../../common/liquid_glass.dart';
 import '../../unified_profile_avatar.dart';
 import '../../../services/user/user_profile_stream_service.dart';
 import '../../../services/user_service.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
+import '../../common/liquid_snack.dart';
 
 /// Enhanced sharing dialog with permission settings and collaboration features
 class ListSharingDialog extends StatefulWidget {
@@ -29,14 +30,13 @@ class ListSharingDialog extends StatefulWidget {
     List<dynamic>? preSelectedFriends,
     required Function(List<Friend>, Map<String, String>) onFriendsSelected,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ListSharingDialog(
+    showAppBottomSheet(
+      ListSharingDialog(
         preSelectedFriends: preSelectedFriends,
         onFriendsSelected: onFriendsSelected,
       ),
+      isScrollControlled: true,
+      maxHeightFactor: 0.92,
     );
   }
 
@@ -45,12 +45,10 @@ class ListSharingDialog extends StatefulWidget {
     required String listId,
     VoidCallback? onShared,
   }) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      ListSharingDialog(listId: listId, onShared: onShared),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) =>
-          ListSharingDialog(listId: listId, onShared: onShared),
+      maxHeightFactor: 0.92,
     );
   }
 
@@ -105,65 +103,24 @@ class _ListSharingDialogState extends State<ListSharingDialog> {
     } catch (e) {
       setState(() => _loading = false);
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to load friends: $e')));
+        LiquidSnack.error(title: 'Error', message: 'Failed to load friends: $e');
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Dynamic height calculation based on actual content
     final size = MediaQuery.of(context).size;
-    final friendCount = _availableFriends.length;
-    // Calculate grid dimensions based on screen width
-    final estColumns = size.width < 380 ? 3 : (size.width < 480 ? 4 : 5);
-    final estRows = friendCount > 0 ? (friendCount / estColumns).ceil() : 1;
 
-    // Component heights: header+info ~ 140, search ~ 56, bulk row ~ 40, grid rows ~ 104 each, buttons ~ 70, padding ~ 40
-    final fixedHeight = 140.0 + 56.0 + 40.0 + 70.0 + 40.0;
-    final gridHeight = estRows * 104.0;
-    final totalEstimated = fixedHeight + gridHeight;
-
-    // Dynamic sizing based on content with reasonable bounds
-    final minSize = 0.5; // Increased minimum for better comfort
-    final maxSize = 0.92; // Maximum to keep some screen visible
-    final dynamicSize = (totalEstimated / size.height).clamp(minSize, maxSize);
-
-    // Use larger initial size for better UX
-    final initialSize = friendCount <= 2
-        ? 0.6
-        : // More generous for few friends
-          friendCount <= 6
-        ? 0.7
-        : // Good size for medium
-          dynamicSize.clamp(0.65, maxSize); // Ensure minimum 65% for many
-
-    return LiquidGlass(
-      borderRadius: 20,
-      enableBlur: true,
-      padding: const EdgeInsets.only(bottom: 8),
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: initialSize,
-        minChildSize: minSize,
-        maxChildSize: maxSize,
-        snap: true,
-        snapSizes: [
-          minSize,
-          (minSize + maxSize) / 2,
-          maxSize,
-        ], // Dynamic snap points based on calculated bounds
-        builder: (context, controller) {
-          const double footerBarHeight = 64;
-          final bottomInset = MediaQuery.of(context).padding.bottom;
-          // Account for pinned footer
-          final bottomPadding = footerBarHeight + bottomInset + 12;
-          return Stack(
+    const double footerBarHeight = 64;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    // Account for pinned footer
+    final bottomPadding = footerBarHeight + bottomInset + 12;
+    return SizedBox(
+      height: size.height * 0.82,
+      child: Stack(
             children: [
               CustomScrollView(
-                controller: controller,
                 slivers: [
                   const SliverToBoxAdapter(child: SizedBox(height: 10)),
                   SliverToBoxAdapter(
@@ -180,11 +137,6 @@ class _ListSharingDialogState extends State<ListSharingDialog> {
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                             ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            icon: const Icon(Icons.close, color: Colors.white),
                           ),
                         ],
                       ),
@@ -563,9 +515,7 @@ class _ListSharingDialogState extends State<ListSharingDialog> {
                 ),
               ),
             ],
-          );
-        },
-      ),
+          ),
     );
   }
 
@@ -581,64 +531,50 @@ class _ListSharingDialogState extends State<ListSharingDialog> {
   }
 
   void _showRolePicker(String userId, {required String currentRole}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return LiquidGlass(
-          borderRadius: 16,
-          enableBlur: true,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+    showAppBottomSheet(
+      SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Choose permission',
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white70),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
+                  Text(
+                    'Choose permission',
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  _roleTile(
-                    'admin',
-                    'Admin - Full access',
-                    currentRole,
-                    userId,
-                  ),
-                  _roleTile(
-                    'member',
-                    'Member - Can edit items',
-                    currentRole,
-                    userId,
-                  ),
-                  _roleTile(
-                    'viewer',
-                    'Viewer - Read only',
-                    currentRole,
-                    userId,
-                  ),
-                  const SizedBox(height: 6),
                 ],
               ),
-            ),
+              const SizedBox(height: 8),
+              _roleTile(
+                'admin',
+                'Admin - Full access',
+                currentRole,
+                userId,
+              ),
+              _roleTile(
+                'member',
+                'Member - Can edit items',
+                currentRole,
+                userId,
+              ),
+              _roleTile(
+                'viewer',
+                'Viewer - Read only',
+                currentRole,
+                userId,
+              ),
+              const SizedBox(height: 6),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -713,21 +649,16 @@ class _ListSharingDialogState extends State<ListSharingDialog> {
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              selectedFriends.length == 1
-                  ? 'Shared with ${selectedFriends.first.displayName}'
-                  : 'Shared with ${selectedFriends.length} friends',
-            ),
-          ),
+        LiquidSnack.success(
+          title: 'Shared',
+          message: selectedFriends.length == 1
+              ? 'Shared with ${selectedFriends.first.displayName}'
+              : 'Shared with ${selectedFriends.length} friends',
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to share: $e')));
+        LiquidSnack.error(title: 'Error', message: 'Failed to share: $e');
       }
     } finally {
       if (mounted) setState(() => _sharing = false);

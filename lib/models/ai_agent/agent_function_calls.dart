@@ -15,6 +15,9 @@ class AgentFunctionNames {
   static const getListItemCount = 'get_list_item_count';
   static const getProductListCount = 'get_product_list_count';
   static const getListItems = 'get_list_items';
+  static const checkAvailability = 'check_availability';
+  static const compareProductPrices = 'compare_product_prices';
+  static const removeItem = 'remove_item';
 }
 
 /// Base interface for a function call.
@@ -109,6 +112,39 @@ class GetListItemsCall implements AgentFunctionCall {
   Map<String, dynamic> toJson() => {'name': name, 'listName': listName};
 }
 
+class CheckAvailabilityCall implements AgentFunctionCall {
+  final String productPhrase;
+  CheckAvailabilityCall(this.productPhrase);
+  @override
+  String get name => AgentFunctionNames.checkAvailability;
+  @override
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'productPhrase': productPhrase,
+  };
+}
+
+class CompareProductPricesCall implements AgentFunctionCall {
+  final String productPhrase;
+  CompareProductPricesCall(this.productPhrase);
+  @override
+  String get name => AgentFunctionNames.compareProductPrices;
+  @override
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'productPhrase': productPhrase,
+  };
+}
+
+class RemoveItemCall implements AgentFunctionCall {
+  final String phrase;
+  RemoveItemCall({required this.phrase});
+  @override
+  String get name => AgentFunctionNames.removeItem;
+  @override
+  Map<String, dynamic> toJson() => {'name': name, 'phrase': phrase};
+}
+
 /// A simple plan composed of function calls in execution order.
 class AgentExecutionPlan {
   final List<AgentFunctionCall> calls;
@@ -136,7 +172,33 @@ class AgentExecutionPlan {
       final qty = parsed.itemQuantities[p] ?? 1;
       calls.add(AddItemCall(phrase: p, quantity: qty));
     }
-    // Query inference heuristics from raw input
+    // ── Intent-based dispatch (LLM classified) ─────────────────────
+    if (parsed.intent != null && parsed.intent!.isNotEmpty) {
+      final phrase = parsed.queryProductPhrase ?? rawInput ?? '';
+      switch (parsed.intent) {
+        case 'price_query':
+          if (phrase.isNotEmpty) calls.add(GetProductPriceCall(phrase));
+        case 'availability_check':
+          if (phrase.isNotEmpty) calls.add(CheckAvailabilityCall(phrase));
+        case 'compare_prices':
+          if (phrase.isNotEmpty) calls.add(CompareProductPricesCall(phrase));
+        case 'remove_item':
+          if (phrase.isNotEmpty) calls.add(RemoveItemCall(phrase: phrase));
+        case 'list_item_count':
+          final ln = parsed.listName ?? phrase;
+          if (ln.isNotEmpty) calls.add(GetListItemCountCall(ln));
+        case 'show_list_items':
+          final ln = parsed.listName ?? phrase;
+          if (ln.isNotEmpty) calls.add(GetListItemsCall(ln));
+        case 'product_list_count':
+          if (phrase.isNotEmpty) calls.add(GetProductListCountCall(phrase));
+        // 'create_list', 'add_items', 'general' — already handled above
+      }
+      calls.add(FinalizeCall());
+      return AgentExecutionPlan(calls);
+    }
+
+    // ── Regex fallback heuristics (when LLM intent is unavailable) ──
     if (rawInput != null) {
       final lower = rawInput.toLowerCase();
       // Current price query
@@ -175,6 +237,45 @@ class AgentExecutionPlan {
             .replaceAll(RegExp(r'list'), '')
             .trim();
         if (ln.isNotEmpty) calls.add(GetListItemsCall(ln));
+      }
+
+      // Availability check: "is X available", "where can I find X", "which store has X"
+      final availMatch = RegExp(
+        r'(?:is (.+?) available|where (?:can i|do i|to) (?:find|buy|get) (.+?)(?:\?|$)|which (?:store|shop|supermarket)s? (?:has|have|sell|stock)s? (.+?)(?:\?|$)|(?:do|does) (?:any )?(?:store|shop|supermarket)s? (?:have|sell|stock) (.+?)(?:\?|$)|availability of (.+?)(?:\?|$))',
+      ).firstMatch(lower);
+      if (availMatch != null) {
+        for (int g = 1; g <= availMatch.groupCount; g++) {
+          final phrase = availMatch.group(g)?.trim();
+          if (phrase != null && phrase.isNotEmpty) {
+            calls.add(CheckAvailabilityCall(phrase));
+            break;
+          }
+        }
+      }
+
+      // Compare prices: "compare prices of X", "show all prices for X"
+      final compareMatch = RegExp(
+        r'(?:compare (?:the )?prices? (?:of|for) (.+?)(?:\?|$)|show (?:all |me )?prices (?:of|for) (.+?)(?:\?|$)|(?:all|every) (?:store |supermarket )?prices? (?:of|for) (.+?)(?:\?|$))',
+      ).firstMatch(lower);
+      if (compareMatch != null) {
+        for (int g = 1; g <= compareMatch.groupCount; g++) {
+          final phrase = compareMatch.group(g)?.trim();
+          if (phrase != null && phrase.isNotEmpty) {
+            calls.add(CompareProductPricesCall(phrase));
+            break;
+          }
+        }
+      }
+
+      // Remove item: "remove X", "delete X", "take out X from list"
+      final removeMatch = RegExp(
+        r'(?:remove|delete|take out|take off)\s+(.+?)(?:\s+from\s+.*)?(?:\?|$)',
+      ).firstMatch(lower);
+      if (removeMatch != null) {
+        final phrase = removeMatch.group(1)?.trim();
+        if (phrase != null && phrase.isNotEmpty) {
+          calls.add(RemoveItemCall(phrase: phrase));
+        }
       }
     }
     calls.add(FinalizeCall());
@@ -282,6 +383,42 @@ class AgentFunctionRegistry {
       name: AgentFunctionNames.finalize,
       description: 'Marks end of execution plan. No parameters.',
       parameters: {'type': 'object', 'properties': {}},
+    ),
+    AgentFunctionSpec(
+      name: AgentFunctionNames.checkAvailability,
+      description:
+          'Check which stores/supermarkets have a given product available.',
+      parameters: {
+        'type': 'object',
+        'required': ['productPhrase'],
+        'properties': {
+          'productPhrase': {'type': 'string'},
+        },
+      },
+    ),
+    AgentFunctionSpec(
+      name: AgentFunctionNames.compareProductPrices,
+      description:
+          'Compare prices of a product across all available stores.',
+      parameters: {
+        'type': 'object',
+        'required': ['productPhrase'],
+        'properties': {
+          'productPhrase': {'type': 'string'},
+        },
+      },
+    ),
+    AgentFunctionSpec(
+      name: AgentFunctionNames.removeItem,
+      description:
+          'Remove an item from the current shopping list by name match.',
+      parameters: {
+        'type': 'object',
+        'required': ['phrase'],
+        'properties': {
+          'phrase': {'type': 'string'},
+        },
+      },
     ),
   ];
 

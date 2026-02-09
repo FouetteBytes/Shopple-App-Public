@@ -8,6 +8,7 @@ import '../../models/shopping_lists/shopping_list_item_model.dart';
 import '../../services/shopping_lists/list_notes_service.dart';
 import '../../utils/app_logger.dart';
 import '../../services/product/product_image_cache.dart';
+import '../../widgets/common/liquid_snack.dart';
 
 class ListNotesController extends GetxController {
   final ListNotesService _notesService = ListNotesService.instance;
@@ -154,7 +155,10 @@ class ListNotesController extends GetxController {
 
     if (_currentUserId.isEmpty) {
       AppLogger.w('Cannot add note: no current user');
-      Get.snackbar('Error', 'Please sign in to add notes');
+      LiquidSnack.error(
+        title: 'Error',
+        message: 'Please sign in to add notes',
+      );
       return;
     }
 
@@ -197,11 +201,17 @@ class ListNotesController extends GetxController {
           _scrollToBottom();
         });
       } else {
-        Get.snackbar('Error', 'Failed to add note');
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Failed to add note',
+        );
       }
     } catch (e) {
       AppLogger.w('Error adding note: $e');
-      Get.snackbar('Error', 'Failed to add note: $e');
+      LiquidSnack.error(
+        title: 'Error',
+        message: 'Failed to add note: $e',
+      );
     }
   }
 
@@ -219,11 +229,17 @@ class ListNotesController extends GetxController {
       if (success) {
         AppLogger.d('Note updated successfully: $noteId');
       } else {
-        Get.snackbar('Error', 'Failed to update note');
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Failed to update note',
+        );
       }
     } catch (e) {
       AppLogger.w('Error updating note: $e');
-      Get.snackbar('Error', 'Failed to update note: $e');
+      LiquidSnack.error(
+        title: 'Error',
+        message: 'Failed to update note: $e',
+      );
     }
   }
 
@@ -236,11 +252,17 @@ class ListNotesController extends GetxController {
       if (success) {
         AppLogger.d('Note deleted successfully: $noteId');
       } else {
-        Get.snackbar('Error', 'Failed to delete note');
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Failed to delete note',
+        );
       }
     } catch (e) {
       AppLogger.w('Error deleting note: $e');
-      Get.snackbar('Error', 'Failed to delete note: $e');
+      LiquidSnack.error(
+        title: 'Error',
+        message: 'Failed to delete note: $e',
+      );
     }
   }
 

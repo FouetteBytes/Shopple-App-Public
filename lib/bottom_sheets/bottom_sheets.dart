@@ -14,7 +14,7 @@ class ShoppleBottomSheet {
 dynamic showSettingsBottomSheet() =>
     showAppBottomSheet(ProjectDetailBottomSheet());
 
-Future showAppBottomSheet(
+Future<T?> showAppBottomSheet<T>(
   Widget child, {
   String? title,
   bool isScrollControlled = false,
@@ -27,7 +27,7 @@ Future showAppBottomSheet(
 }) async {
   if (popAndShow) Get.back();
   final context = Get.context!;
-  return showModalBottomSheet(
+  return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,

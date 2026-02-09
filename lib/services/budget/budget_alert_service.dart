@@ -1,8 +1,7 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shopple/services/budget/realtime_budget_service.dart';
 import 'package:shopple/utils/app_logger.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 /// Service to monitor budget usage and trigger alerts when thresholds are reached.
 class BudgetAlertService {
@@ -48,18 +47,13 @@ class BudgetAlertService {
     }
   }
 
-  /// Trigger in-app toast alert for threshold
+  /// Trigger LiquidSnack alert for threshold
   void _triggerBudgetAlert(RealtimeSpendingData data, double utilization) {
     final percent = (utilization * 100).toInt();
 
-    // Show in-app toast
-    Fluttertoast.showToast(
-      msg: "⚠️ Budget Alert: You've used $percent% of your budget!",
-      toastLength: Toast.LENGTH_LONG,
-      gravity: ToastGravity.TOP,
-      backgroundColor: Colors.orange,
-      textColor: Colors.white,
-      fontSize: 14,
+    LiquidSnack.info(
+      title: 'Budget Alert',
+      message: "You've used $percent% of your budget!",
     );
 
     AppLogger.w('BudgetAlertService: Threshold alert triggered at $percent%');
@@ -69,14 +63,9 @@ class BudgetAlertService {
   void _triggerOverBudgetAlert(RealtimeSpendingData data) {
     final overBy = data.totalSpent - data.totalBudget;
 
-    // Show in-app toast
-    Fluttertoast.showToast(
-      msg: "🚨 Over Budget! You've exceeded by Rs ${overBy.toStringAsFixed(0)}",
-      toastLength: Toast.LENGTH_LONG,
-      gravity: ToastGravity.TOP,
-      backgroundColor: Colors.red,
-      textColor: Colors.white,
-      fontSize: 14,
+    LiquidSnack.error(
+      title: 'Over Budget!',
+      message: "You've exceeded by Rs ${overBy.toStringAsFixed(0)}",
     );
 
     AppLogger.w('BudgetAlertService: Over budget alert triggered');

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shopple/utils/app_logger.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 import '../models/app_user.dart';
 import '../values/values.dart';
 
@@ -158,24 +159,14 @@ class UnsavedChangesService {
       _hasUnsavedChanges = false;
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Profile updated successfully'),
-            backgroundColor: AppColors.primaryAccentColor,
-          ),
-        );
+        LiquidSnack.success(title: 'Saved', message: 'Profile updated successfully');
       }
 
       return true;
     } catch (e) {
       AppLogger.e('❌ Error saving changes', error: e);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to save changes: ${e.toString()}'),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        LiquidSnack.error(title: 'Save Failed', message: 'Failed to save changes: ${e.toString()}');
       }
       return false;
     }

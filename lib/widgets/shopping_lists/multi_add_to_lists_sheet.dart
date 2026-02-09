@@ -9,6 +9,7 @@ import 'package:shopple/models/shopping_lists/shopping_list_item_model.dart';
 import 'package:shopple/services/shopping_lists/shopping_list_cache.dart';
 import 'package:shopple/services/shopping_lists/shopping_list_service.dart';
 import 'package:shopple/values/values.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
 import '../../services/product/current_price_cache.dart';
 import 'package:shopple/utils/app_logger.dart';
@@ -871,17 +872,8 @@ class _MultiAddToListsSheetState extends State<MultiAddToListsSheet> {
     }
     if (!mounted) return;
     Navigator.pop(context, selections.length);
-    // Use root ScaffoldMessenger after pop via microtask
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Added to ${selections.length} list${selections.length == 1 ? '' : 's'}',
-            ),
-          ),
-        );
-      }
+      LiquidSnack.success(title: 'Added', message: 'Added to ${selections.length} list${selections.length == 1 ? '' : 's'}');
     });
   }
 

@@ -1,6 +1,5 @@
 /// AI Agent intent and parsing models.
-/// Lightweight, rule-based until LLM (Genkit) integration is added.
-/// Keeps dependencies minimal and avoids breaking existing flows.
+
 library;
 
 class AgentParsedCommand {
@@ -11,6 +10,10 @@ class AgentParsedCommand {
   final DateTime? startDate;
   final DateTime? endDate;
   final Map<String, int> itemQuantities; // phrase -> quantity (>=1)
+  /// LLM-classified intent. null = use regex fallback heuristics.
+  final String? intent;
+  /// Product phrase extracted by LLM for query-type intents.
+  final String? queryProductPhrase;
 
   AgentParsedCommand({
     required this.listName,
@@ -20,6 +23,8 @@ class AgentParsedCommand {
     required this.startDate,
     required this.endDate,
     required this.itemQuantities,
+    this.intent,
+    this.queryProductPhrase,
   });
 
   bool get hasItems => rawItemPhrases.isNotEmpty;

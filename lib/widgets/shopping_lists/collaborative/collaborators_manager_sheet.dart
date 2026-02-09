@@ -3,176 +3,151 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../services/shopping_lists/shopping_list_service.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
-// Uses only public API from collaborative service
 import '../../../models/shopping_lists/shopping_list_model.dart';
-import '../../common/liquid_glass.dart';
 import '../../unified_profile_avatar.dart';
 import 'list_sharing_dialog.dart';
 import 'mini_chat_sheet.dart';
 import '../../../services/user_service.dart';
 import '../../../services/user/user_profile_stream_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
+import '../../common/liquid_snack.dart';
 
 class CollaboratorsManagerSheet extends StatelessWidget {
   final String listId;
   const CollaboratorsManagerSheet({super.key, required this.listId});
 
   static void show(BuildContext context, {required String listId}) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      CollaboratorsManagerSheet(listId: listId),
+      title: 'Collaborators',
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => CollaboratorsManagerSheet(listId: listId),
+      maxHeightFactor: 0.9,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlass(
-      borderRadius: 20,
-      enableBlur: true,
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.7,
-        minChildSize: 0.45,
-        maxChildSize: 0.95,
-        builder: (context, controller) {
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+        height: MediaQuery.of(context).size.height * 0.8,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+              child: Row(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Collaborators',
-                          style: GoogleFonts.inter(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        // Show Add only if current user can invite/manage members
-                        StreamBuilder<ShoppingList?>(
-                          stream: ShoppingListService.shoppingListStream(
-                            listId,
-                          ),
-                          builder: (context, snap) {
-                            final l = snap.data;
-                            final uid = FirebaseAuth.instance.currentUser?.uid;
-                            final canInvite =
-                                l != null &&
-                                uid != null &&
-                                (uid == l.createdBy ||
-                                    (l
-                                            .collaborators[uid]
-                                            ?.permissions
-                                            .canInvite ??
-                                        false) ||
-                                    (l
-                                            .collaborators[uid]
-                                            ?.permissions
-                                            .canManageMembers ??
-                                        false));
-                            if (!canInvite) return const SizedBox.shrink();
-                            return TextButton.icon(
-                              onPressed: () {
-                                ListSharingDialog.showForExistingList(
-                                  context,
-                                  listId: listId,
-                                  onShared: () {},
-                                );
-                              },
-                              icon: const Icon(
-                                Icons.person_add_alt_1,
-                                color: Colors.blue,
-                              ),
-                              label: const Text(
-                                'Add',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            );
-                          },
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close, color: Colors.white),
-                        ),
-                      ],
+                  // Show Add only if current user can invite/manage members
+                  StreamBuilder<ShoppingList?>(
+                    stream: ShoppingListService.shoppingListStream(
+                      listId,
                     ),
-                  ),
-                  Expanded(
-                    child: StreamBuilder<ShoppingList?>(
-                      stream: ShoppingListService.shoppingListStream(listId),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
+                    builder: (context, snap) {
+                      final l = snap.data;
+                      final uid = FirebaseAuth.instance.currentUser?.uid;
+                      final canInvite =
+                          l != null &&
+                          uid != null &&
+                          (uid == l.createdBy ||
+                              (l
+                                      .collaborators[uid]
+                                      ?.permissions
+                                      .canInvite ??
+                                  false) ||
+                              (l
+                                      .collaborators[uid]
+                                      ?.permissions
+                                      .canManageMembers ??
+                                  false));
+                      if (!canInvite) return const SizedBox.shrink();
+                      return TextButton.icon(
+                        onPressed: () {
+                          ListSharingDialog.showForExistingList(
+                            context,
+                            listId: listId,
+                            onShared: () {},
                           );
-                        }
-                        final list = snapshot.data!;
-                        final entries = list.collaborators.entries.toList();
-
-                        // Prefetch names/avatars to reduce Unknown fallbacks
-                        final userIds = entries
-                            .map((e) => e.value.userId)
-                            .toList();
-                        UserService.prefetch(userIds);
-                        UserProfileStreamService.instance.prefetchUsers(
-                          userIds,
-                        );
-
-                        // Sort with owner first and use resolved names
-                        entries.sort((a, b) {
-                          if (a.value.userId == list.createdBy) return -1;
-                          if (b.value.userId == list.createdBy) return 1;
-                          final an = _resolvedName(a.value);
-                          final bn = _resolvedName(b.value);
-                          return an.compareTo(bn);
-                        });
-
-                        return Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              child: _LegendRow(),
-                            ),
-                            Expanded(
-                              child: ListView.separated(
-                                controller: controller,
-                                itemCount: entries.length,
-                                separatorBuilder: (_, __) => Divider(
-                                  color: Colors.white.withValues(alpha: 0.06),
-                                  height: 1,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final collaborator = entries[index].value;
-                                  return _CollaboratorTile(
-                                    list: list,
-                                    collaborator: collaborator,
-                                    maxWidth: constraints.maxWidth,
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                        },
+                        icon: const Icon(
+                          Icons.person_add_alt_1,
+                          color: Colors.blue,
+                        ),
+                        label: const Text(
+                          'Add Collaborator',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      );
+                    },
                   ),
                 ],
-              );
-            },
-          );
-        },
-      ),
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxWidth = constraints.maxWidth;
+                  return StreamBuilder<ShoppingList?>(
+                    stream: ShoppingListService.shoppingListStream(listId),
+                    builder: (context, snapshot) {
+                      if (!snapshot.hasData) {
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+                      final list = snapshot.data!;
+                      final entries = list.collaborators.entries.toList();
+
+                      // Prefetch names/avatars to reduce Unknown fallbacks
+                      final userIds = entries
+                          .map((e) => e.value.userId)
+                          .toList();
+                      UserService.prefetch(userIds);
+                      UserProfileStreamService.instance.prefetchUsers(userIds);
+
+                      // Sort with owner first and use resolved names
+                      entries.sort((a, b) {
+                        if (a.value.userId == list.createdBy) return -1;
+                        if (b.value.userId == list.createdBy) return 1;
+                        final an = _resolvedName(a.value);
+                        final bn = _resolvedName(b.value);
+                        return an.compareTo(bn);
+                      });
+
+                      return Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: _LegendRow(),
+                          ),
+                          Expanded(
+                            child: ListView.separated(
+                              itemCount: entries.length,
+                              separatorBuilder: (_, __) => Divider(
+                                color: Colors.white.withValues(alpha: 0.06),
+                                height: 1,
+                              ),
+                              itemBuilder: (context, index) {
+                                final collaborator = entries[index].value;
+                                return _CollaboratorTile(
+                                  list: list,
+                                  collaborator: collaborator,
+                                  maxWidth: maxWidth,
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
     );
   }
 
@@ -483,10 +458,10 @@ class _CollaboratorTile extends StatelessWidget {
       userId: userId,
     );
     if (!context.mounted) return;
-    if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Failed to remove collaborator')),
-      );
+    if (ok) {
+      LiquidSnack.success(title: 'Removed', message: 'Collaborator removed from list');
+    } else {
+      LiquidSnack.error(title: 'Error', message: 'Failed to remove collaborator');
     }
   }
 }
@@ -543,13 +518,23 @@ class _RoleDropdownState extends State<_RoleDropdown> {
   }
 
   Future<void> _updateRole(String listId, String userId, String role) async {
-    final rulesRole = _memberRoleForRules(role);
-    await FirebaseFirestore.instance.doc('shopping_lists/$listId').update({
-      'collaboration.members.$userId.role': role,
-      'collaboration.members.$userId.permissions': _permissionsForRole(role),
-      'memberRoles.$userId': rulesRole,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    try {
+      final rulesRole = _memberRoleForRules(role);
+      await FirebaseFirestore.instance.doc('shopping_lists/$listId').update({
+        'collaboration.members.$userId.role': role,
+        'collaboration.members.$userId.permissions': _permissionsForRole(role),
+        'memberRoles.$userId': rulesRole,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      if (mounted) {
+        LiquidSnack.success(title: 'Updated', message: 'Role changed to $role');
+      }
+    } catch (e) {
+      if (mounted) {
+        LiquidSnack.error(title: 'Error', message: 'Failed to update role: $e');
+      }
+      rethrow;
+    }
   }
 
   String _memberRoleForRules(String role) {

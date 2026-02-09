@@ -7,6 +7,7 @@ import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import '../../widgets/pickers/icon_picker_widget.dart';
 import '../../widgets/pickers/color_picker_widget.dart';
 import '../../services/shopping_lists/shopping_list_service.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class CreateListScreen extends StatefulWidget {
   const CreateListScreen({super.key});
@@ -45,12 +46,13 @@ class _CreateListScreenState extends State<CreateListScreen> {
         colorTheme: _colorHex,
         budgetLimit: double.tryParse(_budgetController.text.trim()) ?? 0.0,
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        LiquidSnack.success(title: 'Created', message: 'Shopping list created!');
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        LiquidSnack.error(title: 'Creation Failed', message: 'Failed to create list: $e');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);

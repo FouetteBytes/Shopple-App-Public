@@ -87,7 +87,7 @@ class AIAgentController extends GetxController {
     update();
   }
 
-  Future<AgentRunResult> runUserCommand(String input, {bool stepByStep = true}) async {
+  Future<AgentRunResult> runUserCommand(String input, {bool stepByStep = true, String? targetListId}) async {
     if (_running) throw StateError('Agent already running');
     _running = true;
     _resetRunState();
@@ -98,7 +98,7 @@ class AIAgentController extends GetxController {
     update();
 
     // 1. Server Flow
-    if (AIFeatureFlags.serverFlowEnabled) {
+    if (AIFeatureFlags.serverFlowEnabled && targetListId == null) {
       try {
         return await _runServerFlow(input);
       } catch (e) {
@@ -130,12 +130,12 @@ class AIAgentController extends GetxController {
     _logPlanSteps(plan);
 
     if (stepByStep) {
-      return await _runStepByStepSession(input, parsed, plan);
+      return await _runStepByStepSession(input, parsed, plan, targetListId: targetListId);
     }
 
     // 5. Single-shot Execution
     await _ensureProductsLoaded();
-    return await _runSingleShotExecution(input, parsed, plan);
+    return await _runSingleShotExecution(input, parsed, plan, targetListId: targetListId);
   }
 
   Future<AgentRunResult> _runServerFlow(String input) async {
@@ -225,14 +225,20 @@ class AIAgentController extends GetxController {
     }
   }
 
-  Future<AgentRunResult> _runStepByStepSession(String input, AgentParsedCommand parsed, AgentExecutionPlan plan) async {
+  Future<AgentRunResult> _runStepByStepSession(String input, AgentParsedCommand parsed, AgentExecutionPlan plan, {String? targetListId}) async {
     _log('session_mode', 'Step-by-step mode: auto-create list first, then await user trigger for each item.');
     final addedMap = <String, String>{};
     final failuresMap = <String, String>{};
     int startIndex = 0;
-    String? createdListId;
+    String? createdListId = targetListId;
 
-    if (plan.calls.isNotEmpty && plan.calls.first is CreateListCall) {
+    if (createdListId != null) {
+      _log('session_list_context', 'Using existing list (id=$createdListId)');
+      // Skip CreateListCall if we already have a target list
+      if (plan.calls.isNotEmpty && plan.calls.first is CreateListCall) {
+        startIndex = 1;
+      }
+    } else if (plan.calls.isNotEmpty && plan.calls.first is CreateListCall) {
       final first = plan.calls.first as CreateListCall;
       _log('session_step_start', 'Auto-creating list: ${first.listName}');
       createdListId = await _listService.createListWithDetails(first, _log);
@@ -249,10 +255,30 @@ class AIAgentController extends GetxController {
       await _ensureProductsLoaded();
     } catch (_) {}
 
+    // Execute query calls immediately (price, availability, remove, etc.)
+    // Only AddItemCalls become pending for step-by-step confirmation
     for (int i = startIndex; i < plan.calls.length; i++) {
       final c = plan.calls[i];
       if (c is AddItemCall) {
         _itemStatuses[c.phrase] = 'pending';
+      } else if (c is GetProductPriceCall) {
+        await _queryService.executeGetProductPrice(c.productPhrase, _log);
+      } else if (c is GetListItemCountCall) {
+        await _queryService.executeGetListItemCount(c.listName, _log);
+      } else if (c is GetProductListCountCall) {
+        await _queryService.executeGetProductListCount(c.productPhrase, _log);
+      } else if (c is GetListItemsCall) {
+        await _queryService.executeGetListItems(c.listName, _log);
+      } else if (c is CheckAvailabilityCall) {
+        await _queryService.executeCheckAvailability(c.productPhrase, _log);
+      } else if (c is CompareProductPricesCall) {
+        await _queryService.executeCompareProductPrices(c.productPhrase, _log);
+      } else if (c is RemoveItemCall) {
+        if (createdListId != null) {
+          await _queryService.executeRemoveItem(c.phrase, createdListId, _log);
+        } else {
+          _log('remove_item', 'Cannot remove item: no list context', success: false);
+        }
       }
     }
 
@@ -266,11 +292,13 @@ class AIAgentController extends GetxController {
     );
     session.listId = createdListId;
     
-    if (startIndex >= plan.calls.length) {
+    // Check if there are any pending AddItemCalls; if not, session is complete
+    final hasPending = _itemStatuses.values.any((s) => s == 'pending');
+    if (startIndex >= plan.calls.length || !hasPending) {
       session.completed = true;
-      _log('session_complete', 'Session complete after list creation (no items).');
+      _log('session_complete', hasPending ? 'Session complete after list creation (no items).' : 'Done!');
     } else {
-      _log('session_wait', 'Session ready: ${plan.calls.length - startIndex} item steps remaining.');
+      _log('session_wait', 'Session ready: ${_itemStatuses.length} item steps remaining.');
     }
 
     _session = session;
@@ -282,12 +310,16 @@ class AIAgentController extends GetxController {
       addedItems: addedMap,
       failures: failuresMap,
     );
+    // Save history for query-only sessions immediately
+    if (session.completed) {
+      _historyService.persistHistoryEntry(input, _lastResult!, _runWatch.elapsedMilliseconds, _itemImages);
+    }
     update();
     return _lastResult!;
   }
 
-  Future<AgentRunResult> _runSingleShotExecution(String input, AgentParsedCommand parsed, AgentExecutionPlan plan) async {
-    String? listId;
+  Future<AgentRunResult> _runSingleShotExecution(String input, AgentParsedCommand parsed, AgentExecutionPlan plan, {String? targetListId}) async {
+    String? listId = targetListId;
     final added = <String, String>{};
     final failures = <String, String>{};
 
@@ -316,24 +348,31 @@ class AIAgentController extends GetxController {
             continue;
           }
         }
-        _itemStatuses[call.phrase] = 'pending';
-        update();
-        
-        final success = await _searchService.addSingleItem(
-          listId,
-          call.phrase,
-          added,
-          failures,
-          _itemStatuses,
-          _itemImages,
-          _log,
-          () => _telemetryItemsResolved++,
-          () => _telemetryItemsFailed++,
-          quantity: call.quantity,
-        );
-        
-        if (!success) {
-          failures[call.phrase] = failures[call.phrase] ?? 'search_failed';
+
+        // When called from the AI chat sheet (targetListId set), use confirmation flow
+        // so the user sees matched products before they get added.
+        if (targetListId != null) {
+          await _queryService.executeAddItemSearch(call.phrase, listId, call.quantity, _log);
+        } else {
+          _itemStatuses[call.phrase] = 'pending';
+          update();
+          
+          final success = await _searchService.addSingleItem(
+            listId,
+            call.phrase,
+            added,
+            failures,
+            _itemStatuses,
+            _itemImages,
+            _log,
+            () => _telemetryItemsResolved++,
+            () => _telemetryItemsFailed++,
+            quantity: call.quantity,
+          );
+          
+          if (!success) {
+            failures[call.phrase] = failures[call.phrase] ?? 'search_failed';
+          }
         }
       } else if (call is GetProductPriceCall) {
         await _queryService.executeGetProductPrice(call.productPhrase, _log);
@@ -343,6 +382,16 @@ class AIAgentController extends GetxController {
         await _queryService.executeGetProductListCount(call.productPhrase, _log);
       } else if (call is GetListItemsCall) {
         await _queryService.executeGetListItems(call.listName, _log);
+      } else if (call is CheckAvailabilityCall) {
+        await _queryService.executeCheckAvailability(call.productPhrase, _log);
+      } else if (call is CompareProductPricesCall) {
+        await _queryService.executeCompareProductPrices(call.productPhrase, _log);
+      } else if (call is RemoveItemCall) {
+        if (listId != null) {
+          await _queryService.executeRemoveItem(call.phrase, listId, _log);
+        } else {
+          _log('remove_item', 'Cannot remove item: no list context', success: false);
+        }
       } else if (call is FinalizeCall) {
         await Future.delayed(const Duration(milliseconds: 250));
         _log('finalize', 'Planning complete');
@@ -492,6 +541,10 @@ class AIAgentController extends GetxController {
         await _queryService.executeGetProductListCount(call.productPhrase, _log);
       } else if (call is GetListItemsCall) {
         await _queryService.executeGetListItems(call.listName, _log);
+      } else if (call is CheckAvailabilityCall) {
+        await _queryService.executeCheckAvailability(call.productPhrase, _log);
+      } else if (call is CompareProductPricesCall) {
+        await _queryService.executeCompareProductPrices(call.productPhrase, _log);
       }
     } finally {
       s.currentIndex++;
@@ -768,6 +821,18 @@ class AIAgentController extends GetxController {
 
   Future<void> clearHistory() => _historyService.clearHistory();
   Future<void> deleteHistoryEntry(String timestamp) => _historyService.deleteHistoryEntry(timestamp);
+
+  /// Confirm removal of an item after user selects from candidates
+  Future<void> confirmRemoveItem(String listId, String itemId, String itemName) async {
+    await _queryService.confirmRemoveItem(listId, itemId, itemName, _log);
+    update();
+  }
+
+  /// Confirm addition of a product after user selects from candidates
+  Future<void> confirmAddItem(String listId, String productId, String productName, int quantity) async {
+    await _queryService.confirmAddItem(listId, productId, productName, quantity, _log);
+    update();
+  }
 
   @override
   void dispose() {

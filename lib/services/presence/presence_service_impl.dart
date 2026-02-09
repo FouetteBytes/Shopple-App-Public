@@ -560,4 +560,26 @@ class PresenceServiceImpl implements IPresenceService {
       details: details,
     );
   }
+
+  @override
+  Future<void> setManualStatus(String status) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+    
+    // Valid statuses: 'online', 'active', 'away', 'busy', 'offline'
+    await _firestore.collection('status').doc(uid).set({
+      'state': status == 'away' ? 'away' : 'online', // Map UI concepts to backend states
+      'customStatus': status,
+      'last_changed': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    if (_useRealtimeDatabase) {
+      // Also update RTDB for instant reflection
+       await _database.child('status').child(uid).update({
+        'state': status == 'away' ? 'away' : 'online',
+        'customStatus': status,
+        'last_changed': ServerValue.timestamp,
+      });
+    }
+  }
 }

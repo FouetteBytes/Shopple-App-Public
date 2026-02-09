@@ -109,31 +109,110 @@ class AdvancedSearchEngine {
   }
 
   // Field-specific scoring with multiple matching strategies.
+  // Now tokenizes multi-word fields for word-level matching.
   static double _getFieldScore(String field, String query) {
     if (field.isEmpty) return 0.0;
 
     final fieldLower = field.toLowerCase();
     final queryLower = query.toLowerCase();
+    final queryStem = _stem(queryLower);
 
-    // Exact match (highest score).
+    // 1. Exact whole-field match (highest score).
     if (fieldLower == queryLower) return 1.0;
 
-    // Starts with (high score).
+    // 2. Starts with (high score).
     if (fieldLower.startsWith(queryLower)) return 0.9;
 
-    // Contains (medium score).
+    // 3. Contains query in full field (medium score).
     if (fieldLower.contains(queryLower)) return 0.7;
 
-    // Fuzzy match using Levenshtein distance.
+    // 4. Reverse contains — query contains the field (e.g. query "cocacola" contains field "cola").
+    if (queryLower.length > 3 && queryLower.contains(fieldLower)) return 0.65;
+
+    // 5. Word-level matching: tokenize the field and compare each word.
+    final fieldWords = fieldLower.split(RegExp(r'[\s\-_/]+'));
+    double bestWordScore = 0.0;
+
+    for (final fw in fieldWords) {
+      if (fw.isEmpty) continue;
+      final fwStem = _stem(fw);
+
+      // Exact word match.
+      if (fw == queryLower || fwStem == queryStem) {
+        bestWordScore = bestWordScore < 0.95 ? 0.95 : bestWordScore;
+        continue;
+      }
+
+      // Word starts with query (prefix match).
+      if (fw.startsWith(queryLower) || fwStem.startsWith(queryStem)) {
+        bestWordScore = bestWordScore < 0.85 ? 0.85 : bestWordScore;
+        continue;
+      }
+
+      // Query starts with word (query is longer).
+      if (queryLower.startsWith(fw) || queryStem.startsWith(fwStem)) {
+        bestWordScore = bestWordScore < 0.80 ? 0.80 : bestWordScore;
+        continue;
+      }
+
+      // Word contains query or query contains word.
+      if (fw.contains(queryLower) || queryLower.contains(fw)) {
+        bestWordScore = bestWordScore < 0.70 ? 0.70 : bestWordScore;
+        continue;
+      }
+
+      // Stemmed contains.
+      if (fwStem.contains(queryStem) || queryStem.contains(fwStem)) {
+        bestWordScore = bestWordScore < 0.65 ? 0.65 : bestWordScore;
+        continue;
+      }
+
+      // Levenshtein on individual word (much more accurate than whole-field).
+      final distance = levenshteinDistance(fw, queryLower);
+      final maxLen = fw.length > queryLower.length ? fw.length : queryLower.length;
+      final similarity = 1.0 - (distance / maxLen);
+      if (similarity > 0.7) {
+        final wordFuzzy = similarity * 0.6;
+        if (wordFuzzy > bestWordScore) bestWordScore = wordFuzzy;
+        continue;
+      }
+
+      // Levenshtein on stems.
+      if (fwStem != fw || queryStem != queryLower) {
+        final stemDist = levenshteinDistance(fwStem, queryStem);
+        final stemMax = fwStem.length > queryStem.length ? fwStem.length : queryStem.length;
+        final stemSim = stemMax > 0 ? 1.0 - (stemDist / stemMax) : 0.0;
+        if (stemSim > 0.7) {
+          final stemFuzzy = stemSim * 0.6;
+          if (stemFuzzy > bestWordScore) bestWordScore = stemFuzzy;
+        }
+      }
+    }
+
+    if (bestWordScore > 0) return bestWordScore;
+
+    // 6. Fallback: whole-field fuzzy (for single-word fields or compound words).
     final distance = levenshteinDistance(fieldLower, queryLower);
-    final maxLength = [
-      fieldLower.length,
-      queryLower.length,
-    ].reduce((a, b) => a > b ? a : b);
+    final maxLength = fieldLower.length > queryLower.length ? fieldLower.length : queryLower.length;
     final similarity = 1.0 - (distance / maxLength);
 
-    // Only consider fuzzy matches above 70% similarity.
     return similarity > 0.7 ? similarity * 0.6 : 0.0;
+  }
+
+  /// Simple English stemmer: strips common suffixes to normalise plurals and verb forms.
+  static String _stem(String word) {
+    if (word.length <= 3) return word;
+    // Order matters: check longer suffixes first.
+    if (word.endsWith('ies') && word.length > 4) return '${word.substring(0, word.length - 3)}y';
+    if (word.endsWith('ves') && word.length > 4) return '${word.substring(0, word.length - 3)}f';
+    if (word.endsWith('ses') || word.endsWith('xes') || word.endsWith('zes') || word.endsWith('ches') || word.endsWith('shes')) {
+      return word.substring(0, word.length - 2);
+    }
+    if (word.endsWith('ing') && word.length > 5) return word.substring(0, word.length - 3);
+    if (word.endsWith('ed') && word.length > 4) return word.substring(0, word.length - 2);
+    if (word.endsWith('es') && word.length > 3) return word.substring(0, word.length - 2);
+    if (word.endsWith('s') && !word.endsWith('ss') && word.length > 3) return word.substring(0, word.length - 1);
+    return word;
   }
 
   // Phonetic matching for severe misspellings.

@@ -330,11 +330,9 @@ class _UnifiedEmailAuthScreenState extends State<UnifiedEmailAuthScreen> {
       if (mounted) {
         setState(() => _isGoogleLoading = false);
       }
-      LiquidSnack.show(
-        title: "Google Sign-In Failed",
-        message: "An error occurred during sign-in.",
-        accentColor: AppColors.error,
-        icon: Icons.error_outline,
+      LiquidSnack.error(
+        title: 'Google Sign-In Failed',
+        message: 'An error occurred during sign-in.',
       );
     }
   }

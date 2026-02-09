@@ -3,6 +3,7 @@ import '../../models/friends/friend_request.dart';
 import '../../services/friends/friend_service.dart';
 import '../../widgets/unified_profile_avatar.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class FriendRequestTile extends StatefulWidget {
   final FriendRequest request;
@@ -124,22 +125,12 @@ class _FriendRequestTileState extends State<FriendRequestTile> {
       await FriendService.acceptFriendRequest(widget.request.id);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Friend request accepted!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        LiquidSnack.success(title: 'Request Accepted', message: 'Friend request accepted!');
         widget.onRequestHandled?.call();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error accepting request: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Error accepting request: $e');
       }
     } finally {
       if (mounted) {
@@ -159,22 +150,12 @@ class _FriendRequestTileState extends State<FriendRequestTile> {
       await FriendService.declineFriendRequest(widget.request.id);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Friend request declined'),
-            backgroundColor: Colors.orange,
-          ),
-        );
+        LiquidSnack.success(title: 'Request Declined', message: 'Friend request declined');
         widget.onRequestHandled?.call();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error declining request: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Error declining request: $e');
       }
     } finally {
       if (mounted) {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shopple/models/budget/budget_analytics_model.dart';
+import 'package:shopple/models/budget/budget_goal_model.dart';
 import 'package:shopple/services/budget/budget_analytics_service.dart';
 import 'package:shopple/services/budget/realtime_budget_service.dart';
 import 'package:shopple/services/budget/spending_insights_service.dart';
@@ -28,8 +29,10 @@ class BudgetAnalyticsController extends ChangeNotifier {
   VoidCallback? _cacheListener;
   VoidCallback? _realtimeListener;
   Timer? _debounce;
+  Timer? _insightsDebounce;
   Timer? _insightsRefreshTimer;
   bool _initialized = false;
+  double _lastInsightsSpent = 0;
 
   BudgetAnalyticsState get state => _state;
   SpendingInsights? get insights => _insights;
@@ -43,6 +46,9 @@ class BudgetAnalyticsController extends ChangeNotifier {
   double get utilization => _realtimeData?.utilization ?? 0;
   bool get isOverBudget => _realtimeData?.isOverBudget ?? false;
   List<BudgetAlert> get alerts => _realtimeData?.alerts ?? [];
+
+  /// The active global budget goal (for editing)
+  BudgetGoal? get activeGlobalGoal => _realtimeService.activeGlobalGoal;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -78,8 +84,12 @@ class BudgetAnalyticsController extends ChangeNotifier {
   }
 
   /// Full refresh of analytics snapshot and insights
-  Future<void> refresh() async {
-    _setState(const BudgetAnalyticsState.loading());
+  Future<void> refresh({bool silent = false}) async {
+    // silent=true skips the loading state to avoid showing skeleton again
+    // when refreshing after realtime updates
+    if (!silent) {
+      _setState(const BudgetAnalyticsState.loading());
+    }
     try {
       final lists = _listCache.current;
       if (lists.isEmpty) {
@@ -123,14 +133,30 @@ class BudgetAnalyticsController extends ChangeNotifier {
   void _onRealtimeUpdate() {
     final state = _realtimeService.stateNotifier.value;
     if (state.isReady && state.data != null) {
+      final prev = _realtimeData;
       _realtimeData = state.data;
       notifyListeners();
+
+
+      final spentDelta = (state.data!.totalSpent - _lastInsightsSpent).abs();
+      if (prev == null || spentDelta > 50) {
+        _lastInsightsSpent = state.data!.totalSpent;
+        _insightsDebounce?.cancel();
+        _insightsDebounce = Timer(const Duration(seconds: 2), () {
+          _refreshInsights();
+          // Also re-build the full snapshot so listBudgetHealth updates
+          // Use silent to avoid flashing the skeleton again
+          refresh(silent: true);
+        });
+      }
     }
   }
 
   void _onListsChanged() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), refresh);
+    // If already showing data, refresh silently to avoid skeleton flash
+    final isSilent = _state.status == BudgetAnalyticsStatus.ready;
+    _debounce = Timer(const Duration(milliseconds: 400), () => refresh(silent: isSilent));
   }
 
   void _setState(BudgetAnalyticsState next) {
@@ -169,6 +195,7 @@ class BudgetAnalyticsController extends ChangeNotifier {
   @override
   void dispose() {
     _debounce?.cancel();
+    _insightsDebounce?.cancel();
     _insightsRefreshTimer?.cancel();
     if (_cacheListener != null) {
       _listCache.listenable.removeListener(_cacheListener!);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
 
 class EditHistorySheet extends StatelessWidget {
   final String listId;
@@ -8,38 +9,22 @@ class EditHistorySheet extends StatelessWidget {
   const EditHistorySheet({super.key, required this.listId});
 
   static void show(BuildContext context, String listId) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      EditHistorySheet(listId: listId),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => EditHistorySheet(listId: listId),
+      maxHeightFactor: 0.85,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.5,
-      maxChildSize: 0.95,
-      builder: (context, controller) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Color(0xFF1A1A1A),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.75,
+      child: Column(
             children: [
               // Header
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.1),
-                    ),
-                  ),
-                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: Row(
                   children: [
                     Icon(
@@ -54,11 +39,6 @@ class EditHistorySheet extends StatelessWidget {
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
                       ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, color: Colors.white),
                     ),
                   ],
                 ),
@@ -88,7 +68,6 @@ class EditHistorySheet extends StatelessWidget {
                       );
                     }
                     return ListView.separated(
-                      controller: controller,
                       itemCount: entries.length,
                       separatorBuilder: (_, __) => Divider(
                         color: Colors.white.withValues(alpha: 0.06),
@@ -104,8 +83,6 @@ class EditHistorySheet extends StatelessWidget {
               ),
             ],
           ),
-        );
-      },
     );
   }
 }
