@@ -6,6 +6,7 @@ import 'package:shopple/models/product_request_model.dart';
 import 'package:shopple/services/product_request/product_request_api.dart';
 import 'package:shopple/controllers/user_controller.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:shopple/widgets/requests/request_detail_sheet.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/widgets/common/page_header.dart';
@@ -374,11 +375,8 @@ class _RequestCenterScreenState extends State<RequestCenterScreen>
   }
 
   void _openRequestDetail(ProductRequest request) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => RequestDetailSheet(
+    showAppBottomSheet(
+      RequestDetailSheet(
         request: request,
         onEdit: request.status == RequestStatus.pending
             ? () {
@@ -387,15 +385,14 @@ class _RequestCenterScreenState extends State<RequestCenterScreen>
               }
             : null,
       ),
+      isScrollControlled: true,
     );
   }
 
   Future<void> _openEditRequest(ProductRequest request) async {
-    await showModalBottomSheet<void>(
-      context: context,
+    await showAppBottomSheet(
+      ProductRequestSheet(existingRequest: request),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ProductRequestSheet(existingRequest: request),
     );
   }
 }

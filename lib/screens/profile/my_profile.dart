@@ -3,10 +3,10 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shopple/screens/profile/edit_profile.dart';
 import 'package:shopple/screens/profile/privacy_settings_screen.dart';
+import 'package:shopple/screens/dashboard/timeline.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/widgets/navigation/back_button.dart';
-import 'package:shopple/widgets/onboarding/toggle_option.dart';
 import 'package:shopple/widgets/profile/profile_text_option.dart';
 import 'package:shopple/widgets/profile/text_outlined_button.dart';
 import 'package:shopple/controllers/user_controller.dart';
@@ -17,6 +17,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shopple/widgets/unified_profile_avatar.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/widgets/common/privacy_aware_contact_display.dart';
+import 'package:shopple/services/presence/i_presence_service.dart';
+import 'package:shopple/models/user_presence_status.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
+import 'package:shopple/screens/shopping_lists/shared_lists_screen.dart';
+import 'package:shopple/screens/shopping_lists/assigned_items_screen.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -40,7 +45,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
     if (userData != null) {
       String result = userData.displayFullName;
-      AppLogger.d('✅✅✅ SUCCESS: Using userData.displayFullName: "$result" ✅✅✅');
+      AppLogger.d('✅ SUCCESS: Using userData.displayFullName: "$result" ✅');
       return result;
     }
 
@@ -222,26 +227,71 @@ class _ProfilePageState extends State<ProfilePage> {
                                 ),
                                 child: Column(
                                   children: [
-                                    ToggleLabelOption(
-                                      label: '$tabSpace Show me as away',
-                                      notifierValue: totalTaskNotifier,
-                                      icon: Icons.directions_run_rounded,
-                                      margin: 7.0,
+                                    // Show me as away toggle
+                                    StreamBuilder<UserPresenceStatus>(
+                                      stream: Get.find<IPresenceService>().getUserPresenceStream(userController.user?.uid ?? ''),
+                                      builder: (context, snapshot) {
+                                        final isAway = snapshot.data?.customStatus == 'away';
+                                        return Padding(
+                                          padding: const EdgeInsets.symmetric(horizontal: 15.0, vertical: 12.0),
+                                          child: Row(
+                                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.directions_run_rounded, color: Colors.white70, size: 22),
+                                                  SizedBox(width: 15),
+                                                  Text(
+                                                    'Show me as away',
+                                                    style: GoogleFonts.lato(
+                                                      fontSize: 16,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              Switch(
+                                                value: isAway,
+                                                onChanged: (val) {
+                                                  Get.find<IPresenceService>().setManualStatus(val ? 'away' : 'online');
+                                                  LiquidSnack.show(
+                                                    title: 'Presence Updated',
+                                                    message: val ? 'You are now marked as away' : 'You are now marked as online',
+                                                    icon: val ? Icons.directions_run_rounded : Icons.check_circle_outline,
+                                                    accentColor: val ? Colors.amber : AppColors.primaryAccentColor,
+                                                  );
+                                                },
+                                                activeThumbColor: AppColors.primaryAccentColor,
+                                                activeTrackColor: AppColors.primaryAccentColor.withValues(alpha: 0.3),
+                                                inactiveThumbColor: Colors.grey,
+                                                inactiveTrackColor: Colors.grey.withValues(alpha: 0.3),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }
                                     ),
                                   ],
                                 ),
                               ),
                               AppSpaces.verticalSpace10,
                               ProfileTextOption(
-                                label: '$tabSpace My Projects',
-                                icon: Icons.cast,
+                                label: '$tabSpace My Shopping Lists',
+                                icon: Icons.list_alt,
                                 margin: 5.0,
+                                onTap: () {
+                                  // Navigate to Timeline with Shopping Lists tab selected
+                                  Get.offAll(() => const Timeline(initialTab: 1));
+                                },
                               ),
                               AppSpaces.verticalSpace10,
                               ProfileTextOption(
-                                label: '$tabSpace Join A Team',
-                                icon: Icons.group_add,
+                                label: '$tabSpace Shared Lists',
+                                icon: Icons.people_outline,
                                 margin: 5.0,
+                                onTap: () {
+                                  Get.to(() => SharedListsScreen());
+                                },
                               ),
                               AppSpaces.verticalSpace10,
                               ProfileTextOption(
@@ -265,9 +315,12 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                               AppSpaces.verticalSpace10,
                               ProfileTextOption(
-                                label: '$tabSpace All My Task',
-                                icon: Icons.check_circle_outline,
+                                label: '$tabSpace Assigned Items',
+                                icon: Icons.assignment_ind_outlined,
                                 margin: 5.0,
+                                onTap: () {
+                                  Get.to(() => AssignedItemsScreen());
+                                },
                               ),
                               AppSpaces.verticalSpace20,
 

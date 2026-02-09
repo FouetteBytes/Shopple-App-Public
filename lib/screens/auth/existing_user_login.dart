@@ -112,11 +112,9 @@ class _ExistingUserLoginState extends State<ExistingUserLogin> {
                               : () async {
                                   if (_emailController.text.trim().isEmpty ||
                                       _passwordController.text.trim().isEmpty) {
-                                    LiquidSnack.show(
-                                      title: "Error",
-                                      message: "Please fill all fields",
-                                      accentColor: AppColors.error,
-                                      icon: Icons.error_outline,
+                                    LiquidSnack.error(
+                                      title: 'Error',
+                                      message: 'Please fill all fields',
                                     );
                                     return;
                                   }

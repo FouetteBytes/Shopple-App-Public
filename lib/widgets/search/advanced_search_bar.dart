@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/services/ml/teachable_machine_service.dart';
 import 'package:shopple/widgets/common/liquid_text_field.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class AdvancedSearchBar extends StatefulWidget {
   final TextEditingController controller;
@@ -189,21 +190,13 @@ class _AdvancedSearchBarState extends State<AdvancedSearchBar>
       try {
         // Show loading indicator
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Downloading AI model...')),
-          );
+          LiquidSnack.info(title: 'AI Model', message: 'Downloading AI model...');
         }
 
         await service.loadModel(modelUrl: modelUrl, labelsUrl: labelsUrl);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Model not configured. Please set up Teachable Machine model.',
-              ),
-            ),
-          );
+          LiquidSnack.error(title: 'Model Error', message: 'Model not configured. Please set up Teachable Machine model.');
         }
         return;
       }
@@ -215,9 +208,7 @@ class _AdvancedSearchBarState extends State<AdvancedSearchBar>
 
       if (image != null) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(const SnackBar(content: Text('Analyzing image...')));
+          LiquidSnack.info(title: 'Analyzing', message: 'Analyzing image...');
         }
 
         final File imageFile = File(image.path);
@@ -227,16 +218,12 @@ class _AdvancedSearchBarState extends State<AdvancedSearchBar>
           widget.controller.text = label;
           // Parent widget observes controller changes
         } else if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not recognize item.')),
-          );
+          LiquidSnack.error(title: 'Recognition Failed', message: 'Could not recognize item.');
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
+        LiquidSnack.error(title: 'Error', message: '$e');
       }
     }
   }

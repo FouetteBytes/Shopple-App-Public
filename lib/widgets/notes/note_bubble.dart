@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:shopple/bottom_sheets/bottom_sheets.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 import '../../controllers/shopping_lists/list_notes_controller.dart';
 import '../../models/shopping_lists/list_note_model.dart';
@@ -10,17 +11,21 @@ import '../../utils/modern_ux_enhancements.dart';
 
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
 import 'package:shopple/widgets/common/liquid_text_field.dart';
+import 'package:shopple/widgets/common/liquid_glass.dart';
+import 'package:shopple/widgets/unified_profile_avatar.dart';
 
 class NoteBubble extends StatelessWidget {
   final ListNote note;
   final ListNotesController controller;
   final bool isMainNote;
+  final ListNote? repliedNote;
 
   const NoteBubble({
     super.key,
     required this.note,
     required this.controller,
     this.isMainNote = true,
+    this.repliedNote,
   });
 
   @override
@@ -37,67 +42,151 @@ class NoteBubble extends StatelessWidget {
           ModernUXEnhancements.mediumImpact();
           _showOptions(context);
         },
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1B1E24),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
+        child: LiquidGlass(
+          enableBlur: true,
+          blurSigmaX: 10,
+          blurSigmaY: 16,
+          borderRadius: 16,
+          padding: const EdgeInsets.all(14),
+          gradientColors: [
+            const Color(0xFF1F2937).withValues(alpha: 0.85),
+            const Color(0xFF111827).withValues(alpha: 0.95),
+          ],
+          borderColor: Colors.white.withValues(alpha: 0.08),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header row: author • time • edited
+              // Header row: author • time • actions
               Row(
                 children: [
-                  Text(
-                    note.userName,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white70,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(20), // More rounded for pill shape
+                    ),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 10, 4), // Adjusted padding for avatar
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        UnifiedProfileAvatar(
+                          userId: note.userId,
+                          radius: 9, // Small size for header
+                          showBorder: false,
+                          enableCache: true,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isCurrentUser ? 'You' : note.userName, // "You" for current user is cleaner
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Icon(Icons.circle, size: 4, color: Colors.white24),
+                  Icon(Icons.circle, size: 3, color: Colors.white24),
                   const SizedBox(width: 8),
                   Text(
                     timeFormat.format(note.createdAt),
                     style: GoogleFonts.inter(
                       fontSize: 11,
                       color: Colors.white38,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   if (note.isEdited) ...[
-                    const SizedBox(width: 8),
-                    const Icon(Icons.edit, size: 12, color: Colors.white38),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'edited',
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          color: Colors.white38,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ],
                   const Spacer(),
                   if (isMainNote)
-                    IconButton(
-                      tooltip: 'Reply',
-                      icon: const Icon(
-                        Icons.reply,
-                        size: 18,
-                        color: Colors.white60,
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      onPressed: () => controller.setReplyTarget(note),
+                      child: IconButton(
+                        tooltip: 'Reply',
+                        icon: const Icon(
+                          Icons.reply_rounded,
+                          size: 18,
+                          color: Colors.white60,
+                        ),
+                        onPressed: () => controller.setReplyTarget(note),
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
-                  if (isCurrentUser) ...[
-                    const SizedBox(width: 4),
-                    const Icon(Icons.person, size: 14, color: Colors.white24),
-                  ],
                 ],
               ),
-
-              if (note.isReply) ...[
+              if (note.isReply && repliedNote != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(top: 8, bottom: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border(
+                          left: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.3),
+                            width: 3,
+                          ),
+                        ),
+                        color: Colors.black.withValues(alpha: 0.2),
+                      ),
+                      padding: const EdgeInsets.all(8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.reply_rounded,
+                                  size: 12, color: Colors.white.withValues(alpha: 0.5)),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Replying to ${controller.canEditNote(repliedNote!) ? "You" : repliedNote!.userName}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  color: Colors.white.withValues(alpha: 0.6),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            repliedNote!.content,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ] else if (note.isReply) ...[
+                // Fallback if we somehow don't have the parent note ref
                 Container(
                   margin: const EdgeInsets.only(top: 4, bottom: 8),
                   padding: const EdgeInsets.symmetric(
@@ -278,6 +367,7 @@ class NoteBubble extends StatelessWidget {
             onPressed: () {
               controller.deleteNote(note.id);
               Navigator.pop(context);
+              LiquidSnack.success(title: 'Deleted', message: 'Note deleted');
             },
             child: Text(
               'Delete',

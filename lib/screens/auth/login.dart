@@ -114,11 +114,9 @@ class _LoginState extends State<Login> {
                     child: ElevatedButton(
                       onPressed: () async {
                         if (_passController.text.trim().isEmpty) {
-                          LiquidSnack.show(
-                            title: "Error",
-                            message: "Please enter your password",
-                            accentColor: AppColors.error,
-                            icon: Icons.error_outline,
+                          LiquidSnack.error(
+                            title: 'Error',
+                            message: 'Please enter your password',
                           );
                           return;
                         }

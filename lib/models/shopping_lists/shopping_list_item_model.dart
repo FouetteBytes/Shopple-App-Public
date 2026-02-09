@@ -16,6 +16,7 @@ class ShoppingListItem {
   final DateTime addedAt;
   final DateTime? completedAt;
   final DateTime updatedAt;
+  final String? assignedToUserId;
 
   ShoppingListItem({
     required this.id,
@@ -33,6 +34,7 @@ class ShoppingListItem {
     required this.addedAt,
     this.completedAt,
     required this.updatedAt,
+    this.assignedToUserId,
   });
 
   factory ShoppingListItem.fromFirestore(DocumentSnapshot doc) {
@@ -61,6 +63,7 @@ class ShoppingListItem {
           ? toDate(data['completedAt'])
           : null,
       updatedAt: toDate(data['updatedAt']),
+      assignedToUserId: data['assignedToUserId'],
     );
   }
 
@@ -82,6 +85,7 @@ class ShoppingListItem {
           ? Timestamp.fromDate(completedAt!)
           : null,
       'updatedAt': Timestamp.fromDate(updatedAt),
+      'assignedToUserId': assignedToUserId,
     };
   }
 
@@ -105,6 +109,7 @@ class ShoppingListItem {
     DateTime? addedAt,
     DateTime? completedAt,
     DateTime? updatedAt,
+    String? assignedToUserId,
   }) {
     return ShoppingListItem(
       id: id ?? this.id,
@@ -122,6 +127,7 @@ class ShoppingListItem {
       addedAt: addedAt ?? this.addedAt,
       completedAt: completedAt ?? this.completedAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      assignedToUserId: assignedToUserId ?? this.assignedToUserId,
     );
   }
 }

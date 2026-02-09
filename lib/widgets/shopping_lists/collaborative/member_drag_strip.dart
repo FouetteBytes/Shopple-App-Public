@@ -6,8 +6,10 @@ import '../../../models/shopping_lists/shopping_list_model.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
 import '../../../services/user_service.dart';
 import '../../../services/user/user_profile_stream_service.dart';
-import '../../common/liquid_glass.dart';
 import '../../unified_profile_avatar.dart';
+import '../../common/liquid_glass.dart';
+import '../../common/liquid_snack.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
 import 'collaborators_manager_sheet.dart';
 import 'mini_chat_sheet.dart';
 
@@ -352,14 +354,8 @@ class _DraggableAvatarState extends State<_DraggableAvatar> {
   }
 
   void _showQuickActions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => LiquidGlass(
-        borderRadius: 16,
-        enableBlur: true,
-        child: Padding(
+    showAppBottomSheet(
+      Padding(
           padding: const EdgeInsets.all(12),
           child: Wrap(
             runSpacing: 8,
@@ -411,16 +407,24 @@ class _DraggableAvatarState extends State<_DraggableAvatar> {
                   ),
                   onTap: () async {
                     Navigator.pop(context);
-                    await CollaborativeShoppingListService.removeCollaborator(
-                      listId: widget.list.id,
-                      userId: widget.collaborator.userId,
-                    );
+                    try {
+                      await CollaborativeShoppingListService.removeCollaborator(
+                        listId: widget.list.id,
+                        userId: widget.collaborator.userId,
+                      );
+                      if (context.mounted) {
+                        LiquidSnack.success(title: 'Removed', message: 'Collaborator removed from list');
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        LiquidSnack.error(title: 'Error', message: 'Failed to remove collaborator: $e');
+                      }
+                    }
                   },
                 ),
             ],
           ),
         ),
-      ),
     );
   }
 }

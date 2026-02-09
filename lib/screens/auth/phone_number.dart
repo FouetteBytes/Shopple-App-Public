@@ -191,11 +191,9 @@ class _PhoneNumberScreenState extends State<PhoneNumberScreen> {
 
   void _sendOtp() async {
     if (_completePhoneNumber.isEmpty || !_isValidPhone) {
-      LiquidSnack.show(
+      LiquidSnack.error(
         title: 'Invalid Phone Number',
         message: 'Please enter a valid phone number',
-        accentColor: Colors.red,
-        icon: Icons.error_outline,
       );
       return;
     }

@@ -31,7 +31,7 @@ abstract class IChatRepository {
   Future<Either<ChatFailureEnum, ChatUnit>> disconnectUser();
 
   /// Create a new chat channel/conversation
-  Future<Either<ChatFailureEnum, ChatUnit>> createNewChannel({
+  Future<Either<ChatFailureEnum, stream.Channel>> createNewChannel({
     required List<String> listOfMemberIDs,
     required String channelName,
     required String channelImageUrl,

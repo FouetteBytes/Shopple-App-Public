@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shopple/models/budget/budget_cadence.dart';
+import 'package:shopple/models/budget/budget_goal_model.dart';
 import 'package:shopple/models/shopping_lists/shopping_list_item_model.dart';
 import 'package:shopple/models/shopping_lists/shopping_list_model.dart';
 import 'package:shopple/utils/app_logger.dart';
@@ -15,7 +16,18 @@ class RealtimeBudgetService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final Map<String, StreamSubscription<QuerySnapshot>> _listItemListeners = {};
   final Map<String, StreamSubscription<DocumentSnapshot>> _listListeners = {};
-  StreamSubscription<QuerySnapshot>? _userListsListener;
+  StreamSubscription<QuerySnapshot>? _ownedListsListener;
+  StreamSubscription<QuerySnapshot>? _collabListsListener;
+  StreamSubscription<QuerySnapshot>? _budgetGoalListener;
+
+  /// Global budget override from user's budget_goals collection
+  double? _globalBudgetOverride;
+
+  /// The active global BudgetGoal object (for editing)
+  BudgetGoal? _activeGlobalGoal;
+
+  /// Expose the active global budget goal for editing
+  BudgetGoal? get activeGlobalGoal => _activeGlobalGoal;
 
   /// Current user's spending state
   final ValueNotifier<RealtimeBudgetState> stateNotifier =
@@ -29,6 +41,25 @@ class RealtimeBudgetService {
 
   /// Per-list spending streams
   final Map<String, ValueNotifier<ListSpendingState>> _listStates = {};
+
+  /// Track which lists we're expecting item data for
+  final Set<String> _pendingListIds = {};
+
+  /// The current set of active shopping lists from the snapshot listener.
+  /// Used for aggregation so we never re-query Firestore separately.
+  List<ShoppingList> _activeLists = [];
+
+  bool _hasServerOwnedSnapshot = false;
+  bool _hasServerCollabSnapshot = false;
+  Timer? _serverSnapshotFallback;
+
+  /// Raw docs from the two Firestore queries that mirror
+  /// ShoppingListService.userShoppingListsStream().
+  List<QueryDocumentSnapshot> _ownedDocs = const [];
+  List<QueryDocumentSnapshot> _collabDocs = const [];
+
+  bool get _hasServerListsSnapshot =>
+      _hasServerOwnedSnapshot && _hasServerCollabSnapshot;
 
   /// Aggregated spending data
   RealtimeSpendingData _spendingData = RealtimeSpendingData.empty;
@@ -46,13 +77,29 @@ class RealtimeBudgetService {
     AppLogger.d('RealtimeBudgetService: Initializing for user $userId');
 
     try {
-      // Listen to user's shopping lists
-      _userListsListener = _firestore
+      // Mirror ShoppingListService.userShoppingListsStream() which uses TWO
+      // Firestore queries to find all of a user's lists:
+      //   1. createdBy == userId  (lists the user owns)
+      //   2. memberIds arrayContains userId  (lists the user collaborates on)
+
+      _ownedListsListener = _firestore
+          .collection('shopping_lists')
+          .where('createdBy', isEqualTo: userId)
+          .where('status', isEqualTo: 'active')
+          .snapshots(includeMetadataChanges: true)
+          .listen((snap) => _handlePartialListsUpdate(snap, isOwned: true),
+              onError: _handleError);
+
+      _collabListsListener = _firestore
           .collection('shopping_lists')
           .where('memberIds', arrayContains: userId)
           .where('status', isEqualTo: 'active')
-          .snapshots()
-          .listen(_handleListsUpdate, onError: _handleError);
+          .snapshots(includeMetadataChanges: true)
+          .listen((snap) => _handlePartialListsUpdate(snap, isOwned: false),
+              onError: _handleError);
+
+      // Listen to user's global budget goal for totalBudget override
+      _listenForGlobalBudgetGoal(userId);
     } catch (e) {
       AppLogger.e('RealtimeBudgetService: Failed to initialize', error: e);
       stateNotifier.value = RealtimeBudgetState.error(e.toString());
@@ -67,10 +114,96 @@ class RealtimeBudgetService {
     );
   }
 
-  void _handleListsUpdate(QuerySnapshot snapshot) {
-    final lists = snapshot.docs.map((doc) {
-      return ShoppingList.fromFirestore(doc);
-    }).toList();
+  /// Listen for the user's active global budget goal.
+  /// When set, this overrides the sum-of-list-budgets for totalBudget.
+  void _listenForGlobalBudgetGoal(String userId) {
+    _budgetGoalListener?.cancel();
+    _budgetGoalListener = _firestore
+        .collection('users')
+        .doc(userId)
+        .collection('budget_goals')
+        .where('type', isEqualTo: 'global')
+        .where('isActive', isEqualTo: true)
+        .limit(1)
+        .snapshots()
+        .listen((snapshot) {
+      if (snapshot.docs.isNotEmpty) {
+        final doc = snapshot.docs.first;
+        final data = doc.data();
+        _globalBudgetOverride = (data['amount'] as num?)?.toDouble();
+        _activeGlobalGoal = BudgetGoal.fromMap(doc.id, data);
+        AppLogger.d(
+          'RealtimeBudgetService: Global budget goal active: '
+          'Rs ${_globalBudgetOverride?.toStringAsFixed(0)}',
+        );
+      } else {
+        _globalBudgetOverride = null;
+        _activeGlobalGoal = null;
+      }
+      // Trigger recalculation with the new budget override
+      _triggerAggregateUpdate();
+    }, onError: (e) {
+      AppLogger.w('RealtimeBudgetService: Failed to listen for budget goals: $e');
+    });
+  }
+
+  /// Called by each of the two list snapshot listeners.  Merges the owned and
+  /// collaborated doc sets (deduplicating by ID) then forwards to the shared
+  /// _handleListsUpdate logic.
+  void _handlePartialListsUpdate(QuerySnapshot snapshot,
+      {required bool isOwned}) {
+    final isFromCache = snapshot.metadata.isFromCache;
+
+    if (isOwned) {
+      _ownedDocs = snapshot.docs;
+      if (!isFromCache) _hasServerOwnedSnapshot = true;
+    } else {
+      _collabDocs = snapshot.docs;
+      if (!isFromCache) _hasServerCollabSnapshot = true;
+    }
+
+    // Merge owned + collab, dedup by document ID
+    final merged = <String, QueryDocumentSnapshot>{};
+    for (final d in _ownedDocs) {
+      merged[d.id] = d;
+    }
+    for (final d in _collabDocs) {
+      merged[d.id] = d;
+    }
+
+    final lists = merged.values
+        .map((d) => ShoppingList.fromFirestore(d))
+        .toList();
+
+    final serverDone = _hasServerListsSnapshot;
+
+    AppLogger.d(
+      'RealtimeBudgetService: _handlePartialListsUpdate(${isOwned ? "owned" : "collab"}) – '
+      'owned=${_ownedDocs.length}, collab=${_collabDocs.length}, '
+      'merged=${lists.length}, isFromCache=$isFromCache, '
+      'serverDone=$serverDone, pending=$_pendingListIds',
+    );
+
+    if (!isFromCache && _hasServerListsSnapshot) {
+      _serverSnapshotFallback?.cancel();
+      AppLogger.d('RealtimeBudgetService: Both server snapshots received');
+    } else if (!_hasServerListsSnapshot) {
+      // Start a fallback timer for offline use
+      _serverSnapshotFallback ??= Timer(const Duration(seconds: 3), () {
+        AppLogger.d('RealtimeBudgetService: Server snapshot timeout – trusting cache');
+        _hasServerOwnedSnapshot = true;
+        _hasServerCollabSnapshot = true;
+        _triggerAggregateUpdate();
+      });
+    }
+
+    _handleListsUpdate(lists);
+  }
+
+  void _handleListsUpdate(List<ShoppingList> lists) {
+    // Always keep the authoritative list of active shopping lists so
+    // _triggerAggregateUpdate never has to re-query Firestore.
+    _activeLists = lists;
 
     // Active list IDs for listener reconciliation
     final activeListIds = lists.map((l) => l.id).toSet();
@@ -85,17 +218,39 @@ class RealtimeBudgetService {
       _listListeners[listId]?.cancel();
       _listListeners.remove(listId);
       _listStates.remove(listId);
+      _pendingListIds.remove(listId);
+    }
+
+    // Handle edge case: no active lists
+    if (lists.isEmpty) {
+      _pendingListIds.clear();
+      _spendingData = RealtimeSpendingData.empty;
+      stateNotifier.value = RealtimeBudgetState.ready(RealtimeSpendingData.empty);
+      _budgetStreamController.add(RealtimeSpendingData.empty);
+      return;
     }
 
     // Add listeners for new lists
+    bool hasNewLists = false;
     for (final list in lists) {
       if (!_listItemListeners.containsKey(list.id)) {
+        _pendingListIds.add(list.id);
         _subscribeToList(list);
+        hasNewLists = true;
+        AppLogger.d('RealtimeBudgetService: Subscribed to new list "${list.name}" (${list.id})');
       }
     }
 
-    // Update aggregated spending
-    _recalculateAggregates(lists);
+    if (hasNewLists) {
+      // New lists pending – force loading state regardless of current state
+      // so the UI never shows stale ready data while items are loading.
+      stateNotifier.value = const RealtimeBudgetState.loading();
+      AppLogger.d('RealtimeBudgetService: New lists pending → forced loading state');
+    } else {
+      // No new lists, but list metadata might have changed (budgetLimit etc).
+      // Trigger reaggregation with the updated _activeLists.
+      _triggerAggregateUpdate();
+    }
   }
 
   void _subscribeToList(ShoppingList list) {
@@ -193,6 +348,15 @@ class RealtimeBudgetService {
       lastUpdated: now,
     );
 
+    // Mark this list as no longer pending
+    _pendingListIds.remove(listId);
+
+    AppLogger.d(
+      'RealtimeBudgetService: _handleItemsUpdate – list=$listId, '
+      'totalSpent=$totalSpent, completed=${completedItems.length}/${items.length}, '
+      'pendingRemaining=$_pendingListIds',
+    );
+
     // Trigger aggregate recalculation
     _triggerAggregateUpdate();
   }
@@ -200,30 +364,61 @@ class RealtimeBudgetService {
   Timer? _aggregateDebounce;
   void _triggerAggregateUpdate() {
     _aggregateDebounce?.cancel();
-    _aggregateDebounce = Timer(const Duration(milliseconds: 150), () async {
-      // Get all current lists
-      final userId = _currentUserId;
-      if (userId == null) return;
-
-      try {
-        final snapshot = await _firestore
-            .collection('shopping_lists')
-            .where('memberIds', arrayContains: userId)
-            .where('status', isEqualTo: 'active')
-            .get();
-
-        final lists = snapshot.docs
-            .map((doc) => ShoppingList.fromFirestore(doc))
-            .toList();
-
-        _recalculateAggregates(lists);
-      } catch (e) {
-        AppLogger.w('RealtimeBudgetService: Failed to recalculate aggregates: $e');
+    _aggregateDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (_activeLists.isEmpty) {
+        AppLogger.d('RealtimeBudgetService: _triggerAggregateUpdate – no active lists, skipping');
+        return;
       }
+      AppLogger.d(
+        'RealtimeBudgetService: _triggerAggregateUpdate – '
+        'lists=${_activeLists.length}, pending=$_pendingListIds, '
+        'hasServer=$_hasServerListsSnapshot',
+      );
+      _recalculateAggregates(_activeLists);
     });
   }
 
   void _recalculateAggregates(List<ShoppingList> lists) {
+    // ── Gate 1: wait for server-confirmed snapshot ──
+    // Firestore's local cache may contain a SUBSET of the user's lists.
+    // Emitting ready from cached data causes the "Rs 199 / 1 active budget"
+    // bug.  Block until the server round-trip confirms the full list set.
+    if (!_hasServerListsSnapshot) {
+      AppLogger.d(
+        'RealtimeBudgetService: BLOCKED – no server snapshot yet '
+        '(lists=${lists.length}, pending=$_pendingListIds)',
+      );
+      stateNotifier.value = const RealtimeBudgetState.loading();
+      return;
+    }
+
+    // ── Gate 2: are we still waiting for item data from new lists? ──
+    if (_pendingListIds.isNotEmpty) {
+      AppLogger.d(
+        'RealtimeBudgetService: BLOCKED – pending item data: $_pendingListIds',
+      );
+      stateNotifier.value = const RealtimeBudgetState.loading();
+      return;
+    }
+
+    // ── Gate 3: every list must have a ready spending state ──
+    final allReady = lists.every((list) {
+      final state = _listStates[list.id]?.value;
+      return state != null && state.status == ListSpendingStatus.ready;
+    });
+    if (!allReady) {
+      final notReady = lists
+          .where((l) =>
+              _listStates[l.id]?.value.status != ListSpendingStatus.ready)
+          .map((l) => l.name)
+          .toList();
+      AppLogger.d(
+        'RealtimeBudgetService: BLOCKED – lists not ready: $notReady',
+      );
+      stateNotifier.value = const RealtimeBudgetState.loading();
+      return;
+    }
+
     final now = DateTime.now();
 
     double totalBudget = 0;
@@ -288,6 +483,50 @@ class RealtimeBudgetService {
       }
     }
 
+    // Apply global budget goal override if set by user
+    if (_globalBudgetOverride != null && _globalBudgetOverride! > 0) {
+      totalBudget = _globalBudgetOverride!;
+      // Use cadence-appropriate spending for the global budget comparison
+      final cadence = _activeGlobalGoal?.cadence ?? BudgetCadence.monthly;
+      switch (cadence) {
+        case BudgetCadence.weekly:
+          totalSpent = weekSpent;
+          break;
+        case BudgetCadence.monthly:
+          totalSpent = monthSpent;
+          break;
+        case BudgetCadence.oneTime:
+        case BudgetCadence.none:
+          // Keep lifetime totalSpent
+          break;
+      }
+
+      // Check global budget alert using the user's custom threshold
+      final threshold = _activeGlobalGoal?.alertThreshold ?? 0.8;
+      if (totalBudget > 0) {
+        final globalUtilization = totalSpent / totalBudget;
+        if (globalUtilization >= 1.0) {
+          alerts.add(BudgetAlert(
+            listId: 'global',
+            listName: 'Overall Budget',
+            type: BudgetAlertType.exceeded,
+            utilization: globalUtilization,
+            message:
+                'Overall budget exceeded by ${_formatPercent(globalUtilization - 1.0)}',
+          ));
+        } else if (globalUtilization >= threshold) {
+          alerts.add(BudgetAlert(
+            listId: 'global',
+            listName: 'Overall Budget',
+            type: BudgetAlertType.nearLimit,
+            utilization: globalUtilization,
+            message:
+                'Overall budget at ${_formatPercent(globalUtilization)} (alert threshold: ${_formatPercent(threshold)})',
+          ));
+        }
+      }
+    }
+
     // Calculate predictions
     final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final dayOfMonth = now.day;
@@ -310,6 +549,14 @@ class RealtimeBudgetService {
       categorySpend: Map.unmodifiable(categorySpend),
       alerts: List.unmodifiable(alerts),
       lastUpdated: now,
+    );
+
+    AppLogger.d(
+      'RealtimeBudgetService: ✅ EMITTING READY – '
+      'totalSpent=${_spendingData.totalSpent}, '
+      'totalBudget=${_spendingData.totalBudget}, '
+      'remaining=${_spendingData.remaining}, '
+      'activeBudgets=${_spendingData.activeBudgets}',
     );
 
     stateNotifier.value = RealtimeBudgetState.ready(_spendingData);
@@ -372,7 +619,9 @@ class RealtimeBudgetService {
   /// Dispose all listeners
   Future<void> dispose() async {
     _aggregateDebounce?.cancel();
-    _userListsListener?.cancel();
+    _ownedListsListener?.cancel();
+    _collabListsListener?.cancel();
+    _budgetGoalListener?.cancel();
     for (final sub in _listItemListeners.values) {
       await sub.cancel();
     }
@@ -382,6 +631,15 @@ class RealtimeBudgetService {
     }
     _listListeners.clear();
     _listStates.clear();
+    _pendingListIds.clear();
+    _activeLists = [];
+    _ownedDocs = const [];
+    _collabDocs = const [];
+    _hasServerOwnedSnapshot = false;
+    _hasServerCollabSnapshot = false;
+    _serverSnapshotFallback?.cancel();
+    _serverSnapshotFallback = null;
+    _globalBudgetOverride = null;
     _initialized = false;
     _currentUserId = null;
     _spendingData = RealtimeSpendingData.empty;

@@ -1,9 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shopple/controllers/auth_controller.dart';
 import 'package:shopple/services/auth/auth_service.dart';
-import 'package:shopple/values/values.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class UserProfileController extends GetxController {
   static UserProfileController get instance => Get.find();
@@ -68,19 +67,15 @@ class UserProfileController extends GetxController {
         final freshUser = _authService.currentUser;
         _updateProfileData(freshUser);
         
-        Get.snackbar(
-          'Profile Updated',
-          'Your profile has been updated successfully',
-          backgroundColor: AppColors.primaryAccentColor,
-          colorText: Colors.white,
+        LiquidSnack.success(
+          title: 'Profile Updated',
+          message: 'Your profile has been updated successfully',
         );
       }
     } catch (e) {
-      Get.snackbar(
-        'Update Failed',
-        'Failed to update profile: ${e.toString()}',
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+      LiquidSnack.error(
+        title: 'Update Failed',
+        message: 'Failed to update profile: ${e.toString()}',
       );
     } finally {
       isLoading.value = false;

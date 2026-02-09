@@ -233,32 +233,12 @@ class _QuickPromptEditorSheetState extends State<QuickPromptEditorSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const KbGap(12, minSize: 4),
-        const KbGap(10, minSize: 4),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    widget.initial == null
-                        ? 'New Quick Card'
-                        : 'Edit Quick Card',
-                    style: GoogleFonts.lato(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, color: Colors.white70),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
               const SizedBox(height: 8),
               // Prompt first for clarity
               LiquidTextField(

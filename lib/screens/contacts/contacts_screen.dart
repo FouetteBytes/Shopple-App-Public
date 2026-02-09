@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:shopple/utils/app_logger.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 
 import '../../values/values.dart';
 import '../../controllers/contacts_controller.dart';
@@ -513,26 +514,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   void _showContactsSettings() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Container(
+    showAppBottomSheet(
+      Padding(
         padding: EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              "Contact Settings",
-              style: GoogleFonts.lato(
-                color: AppColors.primaryText,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            AppSpaces.verticalSpace20,
             ListTile(
               leading: Icon(
                 FontAwesomeIcons.arrowsRotate,
@@ -569,6 +556,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
           ],
         ),
       ),
+      title: 'Contact Settings',
     );
   }
 }

@@ -503,11 +503,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
               .update(updateData);
 
           if (mounted) {
-            LiquidSnack.show(
-              title: "Success",
-              message: "Profile updated successfully!",
-              accentColor: AppColors.primaryAccentColor,
-              icon: Icons.check_circle_outline,
+            LiquidSnack.success(
+              title: 'Success',
+              message: 'Profile updated successfully!',
             );
 
             // Clear tracking after successful save

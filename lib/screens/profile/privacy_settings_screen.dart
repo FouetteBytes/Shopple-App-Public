@@ -8,6 +8,7 @@ import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/widgets/navigation/back_button.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/widgets/common/liquid_snack.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 
 /// Privacy Settings Screen
 /// Allows users to control their searchability and contact visibility
@@ -62,10 +63,9 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
       });
       
       if (mounted) {
-        LiquidSnack.show(
+        LiquidSnack.success(
           title: 'Saved',
           message: 'Privacy settings saved',
-          accentColor: AppColors.primaryGreen,
         );
       }
     } catch (e) {
@@ -700,36 +700,13 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
     ContactVisibility current,
     ValueChanged<ContactVisibility> onChanged,
   ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
+    showAppBottomSheet(
+      SafeArea(
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 20),
+          padding: EdgeInsets.symmetric(vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.inactive.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              SizedBox(height: 20),
-              Text(
-                'Select Visibility',
-                style: GoogleFonts.lato(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryText,
-                ),
-              ),
-              SizedBox(height: 16),
               ...ContactVisibility.values.map((visibility) {
                 final isSelected = visibility == current;
                 return ListTile(
@@ -772,6 +749,7 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
           ),
         ),
       ),
+      title: 'Select Visibility',
     );
   }
 

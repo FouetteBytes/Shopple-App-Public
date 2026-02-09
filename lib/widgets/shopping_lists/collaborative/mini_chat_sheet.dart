@@ -6,18 +6,17 @@ import 'package:get/get.dart';
 import '../../../controllers/chat/chat_management_controller.dart';
 import '../../../controllers/chat/chat_session_controller.dart';
 import '../../../screens/chat/chat_conversation_screen.dart';
-import '../../common/liquid_glass.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
 
 class MiniChatSheet extends StatefulWidget {
   final String userId;
   const MiniChatSheet({super.key, required this.userId});
 
   static void show(BuildContext context, {required String userId}) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      MiniChatSheet(userId: userId),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MiniChatSheet(userId: userId),
+      maxHeightFactor: 0.85,
     );
   }
 
@@ -94,20 +93,12 @@ class _MiniChatSheetState extends State<MiniChatSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlass(
-      borderRadius: 20,
-      enableBlur: true,
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        builder: (context, controller) {
-          return Column(
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.6,
+      child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Row(
                   children: [
                     Text(
@@ -135,22 +126,16 @@ class _MiniChatSheetState extends State<MiniChatSheet> {
                           style: TextStyle(color: Colors.blue),
                         ),
                       ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
                   ],
                 ),
               ),
-              Expanded(child: _buildBody(controller)),
+              Expanded(child: _buildBody()),
             ],
-          );
-        },
-      ),
+          ),
     );
   }
 
-  Widget _buildBody(ScrollController controller) {
+  Widget _buildBody() {
     if (_loading) {
       return const Center(child: CircularProgressIndicator());
     }

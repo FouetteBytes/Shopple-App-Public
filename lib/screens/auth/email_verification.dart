@@ -64,11 +64,9 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
 
       if (isVerified) {
         timer.cancel();
-        LiquidSnack.show(
+        LiquidSnack.success(
           title: 'Email Verified',
           message: 'Your email has been successfully verified!',
-          accentColor: AppColors.primaryAccentColor,
-          icon: Icons.check_circle_outline,
         );
 
         // Navigate to next step

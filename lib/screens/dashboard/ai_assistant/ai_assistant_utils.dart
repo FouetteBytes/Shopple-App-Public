@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shopple/models/ai_agent/agent_intents.dart';
 
-// Google AI rainbow gradient colors
+//  AI gradient colors
 const List<Color> aiRainbowGradient = [
   Color(0xFF4285F4), // Google Blue
   Color(0xFF34A853), // Google Green

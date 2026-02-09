@@ -6,7 +6,7 @@ import 'package:shopple/models/shopping_lists/shopping_list_model.dart';
 import 'package:shopple/services/shopping_lists/shopping_list_service.dart';
 import 'package:shopple/services/shopping_lists/list_item_preview_cache.dart';
 import 'package:shopple/widgets/common/date_range_picker.dart';
-import 'package:shopple/widgets/common/liquid_glass.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 
 import 'shopping_list_card_helpers.dart';
 import 'shopping_list_card_images.dart';
@@ -484,41 +484,12 @@ class _ShoppingListCardHorizontalState
   }
 
   void _showListOptions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => LiquidGlass(
-        enableBlur: true,
-        blurSigmaX: 10,
-        blurSigmaY: 16,
-        borderRadius: 18,
+    showAppBottomSheet(
+      Padding(
         padding: const EdgeInsets.all(20),
-        gradientColors: [
-          Colors.white.withValues(alpha: 0.07),
-          Colors.white.withValues(alpha: 0.03),
-        ],
-        borderColor: Colors.white.withValues(alpha: 0.08),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .35),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              widget.list.name,
-              style: GoogleFonts.lato(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
             const SizedBox(height: 16),
             if (widget.list.status != ListStatus.archived)
               ListTile(
@@ -567,6 +538,7 @@ class _ShoppingListCardHorizontalState
           ],
         ),
       ),
+      title: widget.list.name,
     );
   }
 

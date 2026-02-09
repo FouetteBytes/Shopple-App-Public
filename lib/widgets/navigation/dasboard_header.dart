@@ -10,6 +10,7 @@ import 'package:shopple/controllers/chat/chat_management_controller.dart';
 import 'package:shopple/screens/dashboard/notifications.dart';
 import 'package:shopple/widgets/navigation/slidable_icon_button.dart';
 import 'package:shopple/services/chat/chat_dependency_injector.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class DashboardNav extends StatelessWidget {
   final String title;
@@ -92,13 +93,9 @@ class DashboardNav extends StatelessWidget {
                     Get.to(() => const ModernChatScreen());
                   } else {
                     // Show feedback to user
-                    Get.snackbar(
-                      "Chat Initializing",
-                      "Please wait while we connect to chat services...",
-                      snackPosition: SnackPosition.BOTTOM,
-                      backgroundColor: Colors.black87,
-                      colorText: Colors.white,
-                      duration: const Duration(seconds: 2),
+                    LiquidSnack.info(
+                      title: "Chat Initializing",
+                      message: "Please wait while we connect to chat services...",
                     );
                     
                     // Attempt to re-initialize if stuck

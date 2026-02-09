@@ -8,10 +8,12 @@ import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shopple/widgets/unified_profile_avatar.dart';
 import 'package:shopple/widgets/chat/quoted_message_preview.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:shopple/services/user/user_profile_stream_service.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/services/presence/presence_service.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/screens/chat/group_info_screen.dart';
 
 class ChatConversationScreen extends StatefulWidget {
   final Channel channel;
@@ -195,6 +197,25 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
       }
     }
 
+    // Group chat: stacked member avatars in the app bar
+    final members = widget.channel.state?.members ?? [];
+    final memberData = members
+        .map((m) => {
+              'id': m.userId,
+              'name': m.user?.name ?? m.userId,
+              'image': m.user?.image,
+            })
+        .toList();
+
+    if (memberData.isNotEmpty) {
+      return buildStackedImages(
+        memberData: memberData,
+        showCount: false,
+        size: 36,
+        xShift: 14,
+      );
+    }
+
     // Fallback for group chats or when other user not found
     const double avatarSize = 36;
     final Widget defaultAvatar = CircleAvatar(
@@ -225,71 +246,65 @@ class _ChatConversationScreenState extends State<ChatConversationScreen> {
   }
 
   void _showChannelOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.primaryBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+    showAppBottomSheet(
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: Icon(
+                widget.channel.isMuted ? Icons.volume_up : Icons.volume_off,
+                color: AppColors.primaryText,
+              ),
+              title: Text(
+                widget.channel.isMuted ? 'Unmute' : 'Mute',
+                style: GoogleFonts.lato(color: AppColors.primaryText),
+              ),
+              onTap: () {
+                Get.back();
+                // TODO: Implement mute/unmute
+              },
+            ),
+            if (widget.channel.memberCount == 2)
               ListTile(
-                leading: Icon(
-                  widget.channel.isMuted ? Icons.volume_up : Icons.volume_off,
-                  color: AppColors.primaryText,
-                ),
+                leading: Icon(Icons.person, color: AppColors.primaryText),
                 title: Text(
-                  widget.channel.isMuted ? 'Unmute' : 'Mute',
+                  'View Profile',
                   style: GoogleFonts.lato(color: AppColors.primaryText),
                 ),
                 onTap: () {
                   Get.back();
-                  // TODO: Implement mute/unmute
+                  // TODO: Navigate to user profile
                 },
               ),
-              if (widget.channel.memberCount == 2)
-                ListTile(
-                  leading: Icon(Icons.person, color: AppColors.primaryText),
-                  title: Text(
-                    'View Profile',
-                    style: GoogleFonts.lato(color: AppColors.primaryText),
-                  ),
-                  onTap: () {
-                    Get.back();
-                    // TODO: Navigate to user profile
-                  },
-                ),
-              if (widget.channel.memberCount! > 2)
-                ListTile(
-                  leading: Icon(Icons.group, color: AppColors.primaryText),
-                  title: Text(
-                    'Group Info',
-                    style: GoogleFonts.lato(color: AppColors.primaryText),
-                  ),
-                  onTap: () {
-                    Get.back();
-                    // TODO: Navigate to group info
-                  },
-                ),
+            if (widget.channel.memberCount! > 2)
               ListTile(
-                leading: Icon(Icons.block, color: AppColors.error),
+                leading: Icon(Icons.group, color: AppColors.primaryText),
                 title: Text(
-                  'Block',
-                  style: GoogleFonts.lato(color: AppColors.error),
+                  'Group Info',
+                  style: GoogleFonts.lato(color: AppColors.primaryText),
                 ),
                 onTap: () {
                   Get.back();
-                  // TODO: Implement block user
+                  Get.to(() => GroupInfoScreen(channel: widget.channel));
                 },
               ),
-            ],
-          ),
-        );
-      },
+            ListTile(
+              leading: Icon(Icons.block, color: AppColors.error),
+              title: Text(
+                'Block',
+                style: GoogleFonts.lato(color: AppColors.error),
+              ),
+              onTap: () {
+                Get.back();
+                // TODO: Implement block user
+              },
+            ),
+          ],
+        ),
+      ),
+      title: 'Chat Options',
     );
   }
 }

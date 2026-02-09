@@ -12,7 +12,9 @@ import 'package:shopple/config/runtime_toggles.dart';
 import 'package:shopple/widgets/dashboard/liquid_nav_bar.dart';
 
 class Timeline extends StatefulWidget {
-  const Timeline({super.key});
+  const Timeline({super.key, this.initialTab = 0});
+
+  final int initialTab;
 
   @override
   State<Timeline> createState() => _TimelineState();
@@ -26,6 +28,7 @@ class _TimelineState extends State<Timeline> {
   @override
   void initState() {
     super.initState();
+    bottomNavigatorTrigger.value = widget.initialTab;
   }
 
   final PageStorageBucket bucket = PageStorageBucket();

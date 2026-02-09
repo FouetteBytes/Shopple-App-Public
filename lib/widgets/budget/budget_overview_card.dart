@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shopple/models/budget/budget_analytics_model.dart';
+import 'package:shopple/models/budget/budget_goal_model.dart';
 import 'package:shopple/widgets/budget/budget_format_utils.dart';
-import 'package:shopple/widgets/common/liquid_glass.dart';
-import 'package:shopple/bottom_sheets/bottom_sheets.dart';
-import 'package:shopple/widgets/budget/mini_spend_chart.dart';
-import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/budget/budget_settings_sheet.dart';
 
 class BudgetOverviewCard extends StatelessWidget {
   const BudgetOverviewCard({
     super.key,
     required this.overview,
     this.weeklyTrend,
+    this.activeGoal,
+    this.onBudgetChanged,
   });
 
   final BudgetOverview overview;
   final List<BudgetTrendPoint>? weeklyTrend;
+  final BudgetGoal? activeGoal;
+  final VoidCallback? onBudgetChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -41,12 +43,7 @@ class BudgetOverviewCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showBudgetDetails(context),
-          borderRadius: BorderRadius.circular(28),
-          child: Ink(
+      child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -71,16 +68,45 @@ class BudgetOverviewCard extends StatelessWidget {
                         letterSpacing: -0.5,
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: Colors.white,
-                        size: 14,
+                    GestureDetector(
+                      onTap: () async {
+                        final result = await BudgetSettingsSheet.show(
+                          context,
+                          existingGoal: activeGoal,
+                        );
+                        if (result != null) {
+                          onBudgetChanged?.call();
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              overview.totalBudget > 0
+                                  ? Icons.edit_rounded
+                                  : Icons.add_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              overview.totalBudget > 0
+                                  ? 'Edit Budget'
+                                  : 'Set Budget',
+                              style: GoogleFonts.lato(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -184,103 +210,6 @@ class BudgetOverviewCard extends StatelessWidget {
                 ],
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showBudgetDetails(BuildContext context) {
-    showAppBottomSheet(
-      LiquidGlass(
-        enableBlur: true,
-        blurSigmaX: 12,
-        blurSigmaY: 20,
-        borderRadius: 24,
-        padding: const EdgeInsets.all(24),
-        gradientColors: [
-          const Color(0xFF1F2937).withValues(alpha: 0.85),
-          const Color(0xFF111827).withValues(alpha: 0.95),
-        ],
-        borderColor: Colors.white.withValues(alpha: 0.1),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Budget Details',
-                  style: GoogleFonts.lato(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: Colors.white70),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            if (weeklyTrend != null && weeklyTrend!.isNotEmpty) ...[
-              Text(
-                'Weekly Trend',
-                style: GoogleFonts.lato(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white70,
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 120,
-                child: MiniSpendChart(
-                  trend: weeklyTrend!,
-                  color: Colors.blueAccent,
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
-            _DetailRow(
-              label: 'Total Budget',
-              value: formatCurrency(overview.totalBudget),
-              icon: Icons.account_balance_wallet_outlined,
-              color: Colors.blueAccent,
-            ),
-            const SizedBox(height: 16),
-            _DetailRow(
-              label: 'Total Spent',
-              value: formatCurrency(overview.totalSpent),
-              icon: Icons.shopping_bag_outlined,
-              color: Colors.orangeAccent,
-            ),
-            const SizedBox(height: 16),
-            _DetailRow(
-              label: 'Remaining',
-              value: formatCurrency(overview.remaining),
-              icon: Icons.savings_outlined,
-              color: Colors.greenAccent,
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              child: LiquidGlassButton.primary(
-                onTap: () {
-                  Navigator.pop(context);
-                  // TODO: Navigate to full budget management screen
-                },
-                gradientColors: [const Color(0xFF2563EB), const Color(0xFF1D4ED8)],
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                borderRadius: 16,
-                text: 'Manage Budgets',
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-        ),
       ),
     );
   }
@@ -354,68 +283,6 @@ class _MetricTile extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _DetailRow extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _DetailRow({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.lato(
-                  color: Colors.white60,
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: GoogleFonts.lato(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

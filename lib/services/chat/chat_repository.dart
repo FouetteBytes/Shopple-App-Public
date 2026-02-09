@@ -188,7 +188,7 @@ class ChatRepository implements IChatRepository {
   }
 
   @override
-  Future<Either<ChatFailureEnum, ChatUnit>> createNewChannel({
+  Future<Either<ChatFailureEnum, stream.Channel>> createNewChannel({
     required List<String> listOfMemberIDs,
     required String channelName,
     required String channelImageUrl,
@@ -203,8 +203,11 @@ class ChatRepository implements IChatRepository {
         return left(ChatFailureEnum.permissionDenied);
       }
 
+      // ✅ Ensure the creator is included in the members list
+      final allMembers = <String>{currentUserId, ...listOfMemberIDs}.toList();
+
       // ✅ CRITICAL: Verify all members are friends before creating group chat
-      for (String memberId in listOfMemberIDs) {
+      for (String memberId in allMembers) {
         if (memberId != currentUserId) {
           final isFriend = await FriendService.isFriend(memberId);
           if (!isFriend) {
@@ -224,20 +227,23 @@ class ChatRepository implements IChatRepository {
 
       final channelId = const stream.Uuid().v4();
 
-      await _streamChatClient.createChannel(
+      // ✅ Use channel().watch() pattern (same as DM) so the channel
+      // appears in the creator's and participants' channel list immediately.
+      final channel = _streamChatClient.channel(
         'messaging',
-        channelId: channelId,
-        channelData: {
-          'members': listOfMemberIDs,
+        id: channelId,
+        extraData: {
+          'members': allMembers,
           'name': channelName,
           'image': channelImageUrl,
-          'created_at': DateTime.now().toIso8601String(),
-          'created_by': currentUserId,
+          'created_by': {'id': currentUserId},
         },
       );
 
+      await channel.watch();
+
       AppLogger.d('Group channel created with verified friends: $channelId');
-      return right(unit);
+      return right(channel);
     } catch (e) {
       AppLogger.e('Error creating channel', error: e);
       return left(ChatFailureEnum.channelCreateFailure);
@@ -280,7 +286,7 @@ class ChatRepository implements IChatRepository {
           'members': [currentUserId, friendUserId],
           'name': null, // No name for direct messages
           'type': 'direct',
-          'created_by': currentUserId,
+          'created_by': {'id': currentUserId},
         },
       );
 

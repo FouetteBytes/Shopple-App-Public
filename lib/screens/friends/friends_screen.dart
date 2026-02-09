@@ -10,6 +10,7 @@ import '../../values/values.dart';
 import 'add_friends_screen.dart';
 import 'friend_groups_screen.dart';
 import '../../screens/contacts/contacts_screen.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import '../../widgets/common/page_header.dart';
 import '../../widgets/common/segmented_button_picker.dart';
@@ -420,10 +421,9 @@ class _FriendsScreenState extends State<FriendsScreen>
                   color: Colors.grey[400],
                 ),
                 onTap: () {
-                  // TODO: Navigate to group detail screen
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Group detail screen coming soon!')),
-                  );
+                  Navigator.push(context, MaterialPageRoute(
+                    builder: (context) => GroupDetailScreen(group: group),
+                  ));
                 },
               ),
             );
@@ -464,21 +464,11 @@ class _FriendsScreenState extends State<FriendsScreen>
         try {
           await FriendService.removeFriend(friend.userId);
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('${friend.displayName} removed from friends'),
-                backgroundColor: Colors.orange,
-              ),
-            );
+            LiquidSnack.success(title: 'Friend Removed', message: '${friend.displayName} removed from friends');
           }
         } catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Error removing friend: $e'),
-                backgroundColor: Colors.red,
-              ),
-            );
+            LiquidSnack.error(title: 'Error', message: 'Error removing friend: $e');
           }
         }
       }
@@ -489,21 +479,11 @@ class _FriendsScreenState extends State<FriendsScreen>
     try {
       await FriendService.createDefaultFriendGroups();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Default friend groups created!'),
-            backgroundColor: Colors.green,
-          ),
-        );
+        LiquidSnack.success(title: 'Groups Created', message: 'Default friend groups created!');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error creating groups: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Error creating groups: $e');
       }
     }
   }

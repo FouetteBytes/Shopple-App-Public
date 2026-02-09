@@ -43,25 +43,14 @@ class ListNotesWidget extends StatelessWidget {
       }
     });
 
-    // Adopt app's dark, blurred bottom sheet theme
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
+    // Adopt global bottom sheet layout — no custom header/container.
+    // The global showAppBottomSheet provides LiquidGlass + title + close button.
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.55,
       child: Column(
         children: [
-          // Header
-          _buildHeader(),
-          Divider(height: 1, color: Colors.white.withValues(alpha: 0.06)),
-
           // Notes list
           Expanded(child: Obx(() => _buildNotesList(controller))),
-
-          // Reply indicator (if replying)
-          Obx(() => _buildReplyIndicator(controller)),
 
           Divider(height: 1, color: Colors.white.withValues(alpha: 0.06)),
 
@@ -72,52 +61,6 @@ class ListNotesWidget extends StatelessWidget {
             itemId: itemId,
             availableItems: availableItems.cast(),
             listColor: listColor,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.all(16.0),
-      child: Row(
-        children: [
-          Icon(
-            itemId != null ? Icons.comment : Icons.notes,
-            color: Colors.white70,
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  itemId != null ? 'Item Notes' : 'List Notes',
-                  style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                if (itemName != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    'for "$itemName"',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: Colors.white54,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white70),
-            onPressed: () => Get.back(),
           ),
         ],
       ),
@@ -243,6 +186,11 @@ class ListNotesWidget extends StatelessWidget {
                         note: reply,
                         controller: controller,
                         isMainNote: false,
+                        // Find the note being replied to within the thread
+                        repliedNote: thread.firstWhere(
+                          (n) => n.id == reply.replyToNoteId,
+                          orElse: () => thread.first,
+                        ),
                       ),
                     ),
                   )
@@ -253,59 +201,7 @@ class ListNotesWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildReplyIndicator(ListNotesController controller) {
-    if (!controller.isReplying) return const SizedBox.shrink();
 
-    final replyTarget = controller.replyTargetNote;
-    if (replyTarget == null) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.reply, size: 16, color: Colors.white70),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Replying to ${replyTarget.userName}',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white70,
-                  ),
-                ),
-                Text(
-                  replyTarget.content.length > 50
-                      ? '${replyTarget.content.substring(0, 50)}...'
-                      : replyTarget.content,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: Colors.white54,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, size: 16, color: Colors.white70),
-            onPressed: controller.cancelReply,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-          ),
-        ],
-      ),
-    );
-  }
 
   String _getTag() {
     return 'notes_${listId}_${itemId ?? 'list'}';

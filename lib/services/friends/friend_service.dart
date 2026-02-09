@@ -114,6 +114,29 @@ class FriendService {
   /// Accept friend request by user ID (helper for search screen)
   static Future<bool> acceptFriendRequestByUserId(String fromUserId) =>
       instance.acceptFriendRequestByUserId(fromUserId);
+
+  /// Delete a friend group
+  static Future<bool> deleteFriendGroup(String groupId) =>
+      instance.deleteFriendGroup(groupId);
+
+  /// Update a friend group
+  static Future<bool> updateFriendGroup({
+    required String groupId,
+    String? name,
+    String? description,
+    String? iconName,
+    Color? color,
+  }) => instance.updateFriendGroup(
+    groupId: groupId,
+    name: name,
+    description: description,
+    iconName: iconName,
+    color: color,
+  );
+
+  /// Get friends as a one-time list
+  static Future<List<Friend>> getFriendsList() =>
+      instance.getFriendsList();
 }
 
 class FriendServiceImpl implements IFriendService {
@@ -262,7 +285,9 @@ class FriendServiceImpl implements IFriendService {
   Future<bool> acceptFriendRequest(String requestId) async {
     try {
       await _firestore.runTransaction((transaction) async {
-        // Get the friend request
+        // ===== ALL READS FIRST (Firestore requires reads before writes) =====
+
+        // 1. Read the friend request
         final requestDoc = await transaction.get(
           _firestore.collection('friend_requests').doc(requestId),
         );
@@ -277,30 +302,32 @@ class FriendServiceImpl implements IFriendService {
           throw Exception('You can only accept requests sent to you');
         }
 
-        // Update request status
-        transaction.update(requestDoc.reference, {
-          'status': 'accepted',
-          'respondedAt': FieldValue.serverTimestamp(),
-        });
-
-        // Fetch fresh user data for the sender (request.fromUserId)
+        // 2. Read sender's user data
         final senderUserDoc = await transaction.get(
           _firestore.collection('users').doc(request.fromUserId),
         );
+
+        // 3. Read receiver's (current user) data
+        final receiverUserDoc = await transaction.get(
+          _firestore.collection('users').doc(currentUserId),
+        );
+
+        // ===== PROCESS READ DATA =====
+
         final senderUserData = senderUserDoc.data();
-        
+
         // Build sender's display name from fresh Firestore data
         String senderDisplayName = request.fromUserName;
         String senderEmail = request.fromUserEmail;
         String? senderPhone;
         String? senderProfileImage = request.fromUserProfileImage;
         String? senderSignInMethod;
-        
+
         if (senderUserData != null) {
           final firstName = senderUserData['firstName'] as String?;
           final lastName = senderUserData['lastName'] as String?;
           final fullName = senderUserData['fullName'] as String?;
-          
+
           if (fullName != null && fullName.isNotEmpty) {
             senderDisplayName = fullName;
           } else if (firstName != null && firstName.isNotEmpty) {
@@ -310,20 +337,65 @@ class FriendServiceImpl implements IFriendService {
           } else if (senderUserData['displayName'] != null) {
             senderDisplayName = senderUserData['displayName'] as String;
           }
-          
+
           if (senderUserData['email'] != null && (senderUserData['email'] as String).isNotEmpty) {
             senderEmail = senderUserData['email'] as String;
           }
           senderPhone = senderUserData['phoneNumber'] as String?;
           senderSignInMethod = senderUserData['signInMethod'] as String?;
-          
-          // Get profile image (prefer custom, then Google)
+
           if (senderUserData['customPhotoURL'] != null && (senderUserData['customPhotoURL'] as String).isNotEmpty) {
             senderProfileImage = senderUserData['customPhotoURL'] as String;
           } else if (senderUserData['photoURL'] != null && (senderUserData['photoURL'] as String).isNotEmpty) {
             senderProfileImage = senderUserData['photoURL'] as String;
           }
         }
+
+        final receiverUserData = receiverUserDoc.data();
+
+        // Build receiver's display name from fresh Firestore data
+        final currentUserData = _auth.currentUser!;
+        String receiverDisplayName = currentUserData.displayName ?? 'User';
+        String receiverEmail = currentUserData.email ?? '';
+        String? receiverPhone;
+        String? receiverProfileImage = currentUserData.photoURL;
+        String? receiverSignInMethod;
+
+        if (receiverUserData != null) {
+          final firstName = receiverUserData['firstName'] as String?;
+          final lastName = receiverUserData['lastName'] as String?;
+          final fullName = receiverUserData['fullName'] as String?;
+
+          if (fullName != null && fullName.isNotEmpty) {
+            receiverDisplayName = fullName;
+          } else if (firstName != null && firstName.isNotEmpty) {
+            receiverDisplayName = lastName != null && lastName.isNotEmpty
+                ? '$firstName $lastName'
+                : firstName;
+          } else if (receiverUserData['displayName'] != null) {
+            receiverDisplayName = receiverUserData['displayName'] as String;
+          }
+
+          if (receiverUserData['email'] != null && (receiverUserData['email'] as String).isNotEmpty) {
+            receiverEmail = receiverUserData['email'] as String;
+          }
+          receiverPhone = receiverUserData['phoneNumber'] as String?;
+          receiverSignInMethod = receiverUserData['signInMethod'] as String?;
+
+          if (receiverUserData['customPhotoURL'] != null && (receiverUserData['customPhotoURL'] as String).isNotEmpty) {
+            receiverProfileImage = receiverUserData['customPhotoURL'] as String;
+          } else if (receiverUserData['photoURL'] != null && (receiverUserData['photoURL'] as String).isNotEmpty) {
+            receiverProfileImage = receiverUserData['photoURL'] as String;
+          }
+        }
+
+        // ===== ALL WRITES AFTER READS =====
+
+        // Update request status
+        transaction.update(requestDoc.reference, {
+          'status': 'accepted',
+          'respondedAt': FieldValue.serverTimestamp(),
+        });
 
         // Create friendship for current user (receiver) with fresh sender data
         final receiverFriendData = Friend(
@@ -345,49 +417,6 @@ class FriendServiceImpl implements IFriendService {
               .doc(request.fromUserId),
           receiverFriendData.toFirestore(),
         );
-
-        // Fetch fresh user data for the current user (receiver)
-        final receiverUserDoc = await transaction.get(
-          _firestore.collection('users').doc(currentUserId),
-        );
-        final receiverUserData = receiverUserDoc.data();
-        
-        // Build receiver's display name from fresh Firestore data
-        final currentUserData = _auth.currentUser!;
-        String receiverDisplayName = currentUserData.displayName ?? 'User';
-        String receiverEmail = currentUserData.email ?? '';
-        String? receiverPhone;
-        String? receiverProfileImage = currentUserData.photoURL;
-        String? receiverSignInMethod;
-        
-        if (receiverUserData != null) {
-          final firstName = receiverUserData['firstName'] as String?;
-          final lastName = receiverUserData['lastName'] as String?;
-          final fullName = receiverUserData['fullName'] as String?;
-          
-          if (fullName != null && fullName.isNotEmpty) {
-            receiverDisplayName = fullName;
-          } else if (firstName != null && firstName.isNotEmpty) {
-            receiverDisplayName = lastName != null && lastName.isNotEmpty
-                ? '$firstName $lastName'
-                : firstName;
-          } else if (receiverUserData['displayName'] != null) {
-            receiverDisplayName = receiverUserData['displayName'] as String;
-          }
-          
-          if (receiverUserData['email'] != null && (receiverUserData['email'] as String).isNotEmpty) {
-            receiverEmail = receiverUserData['email'] as String;
-          }
-          receiverPhone = receiverUserData['phoneNumber'] as String?;
-          receiverSignInMethod = receiverUserData['signInMethod'] as String?;
-          
-          // Get profile image (prefer custom, then Google)
-          if (receiverUserData['customPhotoURL'] != null && (receiverUserData['customPhotoURL'] as String).isNotEmpty) {
-            receiverProfileImage = receiverUserData['customPhotoURL'] as String;
-          } else if (receiverUserData['photoURL'] != null && (receiverUserData['photoURL'] as String).isNotEmpty) {
-            receiverProfileImage = receiverUserData['photoURL'] as String;
-          }
-        }
 
         // Create friendship for sender with fresh receiver data
         final senderFriendData = Friend(
@@ -724,6 +753,14 @@ class FriendServiceImpl implements IFriendService {
   @override
   Future<bool> removeFriend(String friendId) async {
     try {
+      // Read groups outside transaction first, then do writes in transaction
+      final groupsSnapshot = await _firestore
+          .collection('users')
+          .doc(currentUserId)
+          .collection('friend_groups')
+          .where('memberIds', arrayContains: friendId)
+          .get();
+
       await _firestore.runTransaction((transaction) async {
         // Remove from current user's friends
         transaction.delete(
@@ -744,13 +781,6 @@ class FriendServiceImpl implements IFriendService {
         );
 
         // Remove from all friend groups
-        final groupsSnapshot = await _firestore
-            .collection('users')
-            .doc(currentUserId)
-            .collection('friend_groups')
-            .where('memberIds', arrayContains: friendId)
-            .get();
-
         for (final groupDoc in groupsSnapshot.docs) {
           transaction.update(groupDoc.reference, {
             'memberIds': FieldValue.arrayRemove([friendId]),
@@ -834,6 +864,78 @@ class FriendServiceImpl implements IFriendService {
     } catch (e) {
       AppLogger.e('Error accepting friend request by user ID: $e', error: e);
       rethrow;
+    }
+  }
+
+  /// Delete a friend group
+  @override
+  Future<bool> deleteFriendGroup(String groupId) async {
+    try {
+      await _firestore
+          .collection('users')
+          .doc(currentUserId)
+          .collection('friend_groups')
+          .doc(groupId)
+          .delete();
+
+      AppLogger.d('✅ Friend group deleted successfully');
+      return true;
+    } catch (e) {
+      AppLogger.e('Error deleting friend group: $e', error: e);
+      rethrow;
+    }
+  }
+
+  /// Update a friend group
+  @override
+  Future<bool> updateFriendGroup({
+    required String groupId,
+    String? name,
+    String? description,
+    String? iconName,
+    Color? color,
+  }) async {
+    try {
+      final updates = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      if (name != null) updates['name'] = name;
+      if (description != null) updates['description'] = description;
+      if (iconName != null) updates['iconName'] = iconName;
+      if (color != null) updates['colorValue'] = color.toARGB32();
+
+      await _firestore
+          .collection('users')
+          .doc(currentUserId)
+          .collection('friend_groups')
+          .doc(groupId)
+          .update(updates);
+
+      AppLogger.d('✅ Friend group updated successfully');
+      return true;
+    } catch (e) {
+      AppLogger.e('Error updating friend group: $e', error: e);
+      rethrow;
+    }
+  }
+
+  /// Get friends as a one-time list
+  @override
+  Future<List<Friend>> getFriendsList() async {
+    try {
+      final snapshot = await _firestore
+          .collection('users')
+          .doc(currentUserId)
+          .collection('friends')
+          .where('status', isEqualTo: 'active')
+          .get();
+
+      return snapshot.docs
+          .map((doc) => Friend.fromFirestore(doc.id, doc))
+          .toList();
+    } catch (e) {
+      AppLogger.e('Error getting friends list: $e', error: e);
+      return [];
     }
   }
 }

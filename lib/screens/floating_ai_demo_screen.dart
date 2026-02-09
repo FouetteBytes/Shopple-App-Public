@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/services/ai/floating_ai_service.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 /// Demo screen to showcase the floating AI button features
 ///
@@ -314,12 +315,9 @@ class FloatingAIDemoScreen extends StatelessWidget {
                   ),
                   onPressed: () {
                     service.updatePosition(300.0, 500.0);
-                    Get.snackbar(
-                      'Position Reset',
-                      'AI button moved to default position',
-                      backgroundColor: AppColors.surface,
-                      colorText: AppColors.primaryText,
-                      duration: const Duration(seconds: 2),
+                    LiquidSnack.success(
+                      title: 'Position Reset',
+                      message: 'AI button moved to default position',
                     );
                   },
                 ),

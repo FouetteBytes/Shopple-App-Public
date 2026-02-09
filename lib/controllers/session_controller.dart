@@ -122,18 +122,28 @@ class SessionController extends GetxController {
     _clearSession();
 
     if (Get.context != null) {
+      // Prevent multiple dialogs
+      if (Get.isDialogOpen ?? false) return;
+      
       showDialog(
         context: Get.context!,
         barrierDismissible: false,
-        builder: (context) => SessionExpiredDialog(
-          reason: reason,
-          onLoginAgain: () async {
-            Navigator.of(context).pop();
-            await _authController.signOut();
-            Get.offAll(() => OnboardingCarousel());
-          },
+        builder: (context) => PopScope(
+          canPop: false,
+          child: SessionExpiredDialog(
+            reason: reason,
+            onLoginAgain: () async {
+              Navigator.of(context).pop();
+              await _authController.signOut();
+              Get.offAll(() => OnboardingCarousel());
+            },
+          ),
         ),
       );
+    } else {
+      // No context (background/startup), just sign out
+      _authController.signOut();
+      Get.offAll(() => OnboardingCarousel());
     }
   }
 
@@ -147,12 +157,11 @@ class SessionController extends GetxController {
     sessionRemainingMinutes.value = remaining.clamp(0, sessionTimeout);
 
     if (remaining <= warningTime && remaining > 0) {
-      Get.snackbar(
-        'Session Warning',
-        'Your session will expire in $remaining minutes',
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
-        duration: Duration(seconds: 3),
+      LiquidSnack.show(
+        title: 'Session Warning',
+        message: 'Your session will expire in $remaining minutes',
+        accentColor: Colors.redAccent,
+        icon: Icons.timer_off_outlined,
       );
     }
   }
@@ -225,7 +234,12 @@ class SessionController extends GetxController {
       final timeSinceLastActivity = DateTime.now().difference(lastActivity).inMinutes;
 
       if (timeSinceLastActivity > idleTimeout) {
-        _handleSessionTimeout('Session expired while app was closed');
+       
+        if (kDebugMode) {
+          AppLogger.d('App opened after idle timeout ($timeSinceLastActivity m). Resetting session timer.');
+        }
+        _lastActivity = DateTime.now();
+        _startSessionTimers();
         return;
       } else {
         _lastActivity = lastActivity;

@@ -7,6 +7,7 @@ import 'package:shopple/controllers/auth_controller.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class UserStatusService extends GetxService {
   static UserStatusService get instance => Get.find();
@@ -101,12 +102,9 @@ class UserStatusService extends GetxService {
     AppLogger.d('Force logout triggered by admin');
     await AuthController.instance.signOut();
     
-    Get.snackbar(
-      'Session Expired',
-      'You have been logged out by an administrator.',
-      backgroundColor: Colors.orange,
-      colorText: Colors.white,
-      duration: const Duration(seconds: 5),
+    LiquidSnack.info(
+      title: 'Session Expired',
+      message: 'You have been logged out by an administrator.',
     );
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/models/budget/budget_analytics_model.dart';
+import 'package:shopple/services/product/enhanced_product_service.dart';
 import 'package:shopple/widgets/budget/budget_format_utils.dart';
 
 class FrequentPurchasesCard extends StatelessWidget {
@@ -56,24 +58,9 @@ class FrequentPurchasesCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8.0),
                   child: Row(
                     children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryGreen.withValues(alpha: 0.15),
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(12),
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(
-                            item.occurrences.toString(),
-                            style: GoogleFonts.lato(
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.primaryGreen,
-                            ),
-                          ),
-                        ),
+                      _ProductThumbnail(
+                        productId: item.productId,
+                        occurrences: item.occurrences,
                       ),
                       const SizedBox(width: 16),
                       Expanded(
@@ -107,6 +94,92 @@ class FrequentPurchasesCard extends StatelessWidget {
               }).toList(),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProductThumbnail extends StatelessWidget {
+  const _ProductThumbnail({
+    required this.productId,
+    required this.occurrences,
+  });
+
+  final String? productId;
+  final int occurrences;
+
+  @override
+  Widget build(BuildContext context) {
+    if (productId == null || productId!.isEmpty) {
+      return _fallbackBadge();
+    }
+
+    return FutureBuilder(
+      future: EnhancedProductService.getProductById(productId!),
+      builder: (context, snapshot) {
+        final imageUrl = snapshot.data?.imageUrl;
+        if (imageUrl == null || imageUrl.isEmpty) {
+          return _fallbackBadge();
+        }
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(12)),
+              child: CachedNetworkImage(
+                imageUrl: imageUrl,
+                width: 40,
+                height: 40,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => _fallbackBadge(),
+                errorWidget: (_, __, ___) => _fallbackBadge(),
+              ),
+            ),
+            Positioned(
+              top: -4,
+              right: -4,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryGreen,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.primaryBackgroundColor, width: 1.5),
+                ),
+                child: Center(
+                  child: Text(
+                    '$occurrences',
+                    style: GoogleFonts.lato(
+                      color: Colors.white,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _fallbackBadge() {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: AppColors.primaryGreen.withValues(alpha: 0.15),
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+      ),
+      child: Center(
+        child: Text(
+          occurrences.toString(),
+          style: GoogleFonts.lato(
+            fontWeight: FontWeight.w700,
+            color: AppColors.primaryGreen,
+          ),
+        ),
       ),
     );
   }

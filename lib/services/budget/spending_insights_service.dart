@@ -5,7 +5,7 @@ import 'package:shopple/models/shopping_lists/shopping_list_model.dart';
 import 'package:shopple/services/budget/realtime_budget_service.dart';
 import 'package:shopple/utils/app_logger.dart';
 
-/// AI-driven spending insights service with anomaly detection,
+/// Spending insights service with anomaly detection,
 /// trend analysis, and intelligent budget recommendations.
 class SpendingInsightsService {
   SpendingInsightsService._();
@@ -309,7 +309,7 @@ class SpendingInsightsService {
         type: RecommendationType.setGlobalBudget,
         priority: RecommendationPriority.high,
         title: 'Set a Monthly Budget',
-        description: 'AI Analysis suggests a monthly limit of Rs ${suggestedMonthly.toStringAsFixed(0)} based on your 30-day spending patterns.',
+        description: 'Based on your 30-day spending patterns, a monthly limit of Rs ${suggestedMonthly.toStringAsFixed(0)} is recommended.',
         suggestedAmount: suggestedMonthly,
         reasoning: 'Your average daily spending is Rs ${historical.avgDailySpend.toStringAsFixed(0)}',
       ));

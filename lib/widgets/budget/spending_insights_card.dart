@@ -3,8 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shopple/values/values.dart';
 import 'package:shopple/services/budget/spending_insights_service.dart';
 import 'package:shopple/widgets/budget/budget_format_utils.dart';
+import 'package:shopple/widgets/budget/smart_analysis_info_sheet.dart';
 
-/// Card displaying AI-driven spending insights and recommendations.
+/// Card displaying spending insights and recommendations.
 class SpendingInsightsCard extends StatelessWidget {
   const SpendingInsightsCard({
     super.key,
@@ -135,7 +136,7 @@ class SpendingInsightsCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'AI-powered spending analysis',
+                  'Spending analysis',
                   style: GoogleFonts.lato(
                     fontSize: 12,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -171,6 +172,19 @@ class SpendingInsightsCard extends StatelessWidget {
                 ],
               ),
             ),
+          Builder(
+            builder: (ctx) => GestureDetector(
+              onTap: () => SmartAnalysisInfoSheet.show(ctx),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  size: 20,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -1,13 +1,16 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 import 'package:shopple/models/ai_agent/quick_prompt.dart';
+import 'package:shopple/screens/shopping_lists/create_list_screen.dart';
 import 'package:shopple/services/ai/gemini_service.dart';
 import 'package:shopple/services/ai/quick_prompt_service.dart';
 import 'package:shopple/widgets/ai/quick_prompt_editor_sheet.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 /// Modern QuickCards widget with enhanced glassmorphism and performance optimizations
 class QuickCardsWidget extends StatefulWidget {
@@ -138,59 +141,70 @@ class _QuickCardsWidgetState extends State<QuickCardsWidget> {
   Future<void> _onAddQuickPrompt() async {
     if (_quickPrompts.length >= 3) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'You can only have 3 quick cards. Remove one to add another.',
-          ),
-        ),
-      );
+      LiquidSnack.info(title: 'Limit Reached', message: 'You can only have 3 quick cards. Remove one to add another.');
       return;
     }
     final res = await showAppBottomSheet(
       const QuickPromptEditorSheet(),
       isScrollControlled: true,
+      title: 'New Quick Card',
     );
     if (res == null) return;
-    final created = await QuickPromptService.create(
-      res.title,
-      res.prompt,
-      tags: res.tags,
-      color: res.color,
-    );
-    setState(() {
-      _quickPrompts = [..._quickPrompts, created];
-      _invalidateTagsCache(); // Clear tags cache for recomputation
-    });
+    try {
+      final created = await QuickPromptService.create(
+        res.title,
+        res.prompt,
+        tags: res.tags,
+        color: res.color,
+      );
+      setState(() {
+        _quickPrompts = [..._quickPrompts, created];
+        _invalidateTagsCache(); // Clear tags cache for recomputation
+      });
+      if (mounted) LiquidSnack.success(title: 'Created', message: 'Quick card added');
+    } catch (e) {
+      if (mounted) LiquidSnack.error(title: 'Error', message: 'Failed to create quick card: $e');
+    }
   }
 
   Future<void> _onEditQuickPrompt(QuickPrompt qp) async {
     final res = await showAppBottomSheet(
       QuickPromptEditorSheet(initial: qp),
       isScrollControlled: true,
+      title: 'Edit Quick Card',
     );
     if (res == null) return;
-    final updated = QuickPrompt(
-      id: qp.id,
-      title: res.title,
-      prompt: res.prompt,
-      tags: res.tags,
-      color: res.color,
-    );
-    await QuickPromptService.update(updated);
-    setState(() {
-      final idx = _quickPrompts.indexWhere((e) => e.id == qp.id);
-      if (idx >= 0) _quickPrompts[idx] = updated;
-      _invalidateTagsCache(); // Clear tags cache for recomputation
-    });
+    try {
+      final updated = QuickPrompt(
+        id: qp.id,
+        title: res.title,
+        prompt: res.prompt,
+        tags: res.tags,
+        color: res.color,
+      );
+      await QuickPromptService.update(updated);
+      setState(() {
+        final idx = _quickPrompts.indexWhere((e) => e.id == qp.id);
+        if (idx >= 0) _quickPrompts[idx] = updated;
+        _invalidateTagsCache(); // Clear tags cache for recomputation
+      });
+      if (mounted) LiquidSnack.success(title: 'Updated', message: 'Quick card updated');
+    } catch (e) {
+      if (mounted) LiquidSnack.error(title: 'Error', message: 'Failed to update quick card: $e');
+    }
   }
 
   Future<void> _onDeleteQuickPrompt(QuickPrompt qp) async {
-    await QuickPromptService.remove(qp.id);
-    setState(() {
-      _quickPrompts.removeWhere((e) => e.id == qp.id);
-      _invalidateTagsCache(); // Clear tags cache for recomputation
-    });
+    try {
+      await QuickPromptService.remove(qp.id);
+      setState(() {
+        _quickPrompts.removeWhere((e) => e.id == qp.id);
+        _invalidateTagsCache(); // Clear tags cache for recomputation
+      });
+      if (mounted) LiquidSnack.success(title: 'Deleted', message: 'Quick card removed');
+    } catch (e) {
+      if (mounted) LiquidSnack.error(title: 'Error', message: 'Failed to delete quick card: $e');
+    }
   }
 
   Future<void> _suggestFiltersFromInput() async {
@@ -632,7 +646,32 @@ class _QuickCardsWidgetState extends State<QuickCardsWidget> {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            // Default "Create a Shopping List" card
+            _buildDefaultShoppingListCard(),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDefaultShoppingListCard() {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => Get.to(() => const CreateListScreen()),
+        icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+        label: Text(
+          'Create a Shopping List',
+          style: GoogleFonts.lato(fontWeight: FontWeight.w600),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white70,
+          side: BorderSide(color: Colors.white.withValues(alpha: .18)),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );

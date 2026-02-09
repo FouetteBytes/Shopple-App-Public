@@ -119,48 +119,51 @@ class MonthlyPriceHistory {
 class PriceHistoryService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  /// Get price history for a product across multiple months
+  /// Get price history for a product at a specific supermarket.
+  /// Queries only on productId (single-field index, always available)
+  /// and filters by supermarketId client-side.
   static Future<List<MonthlyPriceHistory>> getPriceHistory(
     String supermarketId,
     String productId, {
     int monthsBack = 6,
   }) async {
-    final currentDate = DateTime.now();
-    final documents = <MonthlyPriceHistory>[];
+    try {
+      // Use single-field query on productId — no composite index needed
+      final querySnapshot = await _firestore
+          .collection('price_history_monthly')
+          .where('productId', isEqualTo: productId)
+          .get();
 
-    for (int i = 0; i < monthsBack; i++) {
-      final targetDate = DateTime(currentDate.year, currentDate.month - i, 1);
-      final year = targetDate.year;
-      final month = targetDate.month.toString().padLeft(2, '0');
-
-      final docId = '${supermarketId}_${productId}_${year}_$month';
-
-      try {
-        final docSnapshot = await _firestore
-            .collection('price_history_monthly')
-            .doc(docId)
-            .get();
-
-        if (docSnapshot.exists && docSnapshot.data() != null) {
+      final documents = <MonthlyPriceHistory>[];
+      for (final doc in querySnapshot.docs) {
+        final data = doc.data();
+        // Client-side filter for supermarketId
+        if (data.isNotEmpty && data['supermarketId'] == supermarketId) {
           documents.add(
-            MonthlyPriceHistory.fromFirestore(
-              docSnapshot.data()!,
-              docSnapshot.id,
-            ),
+            MonthlyPriceHistory.fromFirestore(data, doc.id),
           );
         }
-      } catch (e) {
-        AppLogger.e('Error fetching price history for $docId', error: e);
       }
+
+      // Sort by year and month (oldest first)
+      documents.sort((a, b) {
+        final yearCompare = a.year.compareTo(b.year);
+        return yearCompare != 0 ? yearCompare : a.month.compareTo(b.month);
+      });
+
+      // Trim to requested month range
+      if (monthsBack > 0 && documents.length > monthsBack) {
+        return documents.sublist(documents.length - monthsBack);
+      }
+
+      return documents;
+    } catch (e) {
+      AppLogger.e(
+        'Error fetching price history for $supermarketId/$productId',
+        error: e,
+      );
+      return [];
     }
-
-    // Sort by year and month (oldest first)
-    documents.sort((a, b) {
-      final yearCompare = a.year.compareTo(b.year);
-      return yearCompare != 0 ? yearCompare : a.month.compareTo(b.month);
-    });
-
-    return documents;
   }
 
   /// Get current month price history
@@ -169,22 +172,21 @@ class PriceHistoryService {
     String productId,
   ) async {
     final now = DateTime.now();
-    final year = now.year;
-    final month = now.month.toString().padLeft(2, '0');
-
-    final docId = '${supermarketId}_${productId}_${year}_$month';
 
     try {
-      final docSnapshot = await _firestore
+      // Single-field query + client-side filtering
+      final querySnapshot = await _firestore
           .collection('price_history_monthly')
-          .doc(docId)
+          .where('productId', isEqualTo: productId)
           .get();
 
-      if (docSnapshot.exists && docSnapshot.data() != null) {
-        return MonthlyPriceHistory.fromFirestore(
-          docSnapshot.data()!,
-          docSnapshot.id,
-        );
+      for (final doc in querySnapshot.docs) {
+        final data = doc.data();
+        if (data['supermarketId'] == supermarketId &&
+            data['year'] == now.year &&
+            data['month'] == now.month) {
+          return MonthlyPriceHistory.fromFirestore(data, doc.id);
+        }
       }
     } catch (e) {
       AppLogger.e('Error fetching current month history', error: e);
@@ -193,19 +195,53 @@ class PriceHistoryService {
     return null;
   }
 
-  /// Get price trends across all stores for a product
+  /// Get price trends across all stores for a product.
+  /// Uses a single Firestore query on productId, then groups by supermarket
+  /// client-side. No composite indexes needed.
   static Future<Map<String, List<MonthlyPriceHistory>>> getPriceTrendsAllStores(
     String productId, {
-    int monthsBack = 3,
+    int monthsBack = 12,
   }) async {
-    final stores = ['cargills', 'keells', 'arpico'];
     final trends = <String, List<MonthlyPriceHistory>>{};
 
-    for (final store in stores) {
-      trends[store] = await getPriceHistory(
-        store,
-        productId,
-        monthsBack: monthsBack,
+    try {
+      // Single query — fetch ALL history records for this product
+      final querySnapshot = await _firestore
+          .collection('price_history_monthly')
+          .where('productId', isEqualTo: productId)
+          .get();
+
+      AppLogger.d(
+        'PriceHistoryService: Found ${querySnapshot.docs.length} total '
+        'history records for product $productId',
+      );
+
+      // Group by supermarketId
+      for (final doc in querySnapshot.docs) {
+        final data = doc.data();
+        if (data.isEmpty) continue;
+
+        final record = MonthlyPriceHistory.fromFirestore(data, doc.id);
+        if (record.supermarketId.isEmpty) continue;
+
+        trends.putIfAbsent(record.supermarketId, () => []).add(record);
+      }
+
+      // Sort each store's history oldest-first and trim
+      for (final entry in trends.entries) {
+        entry.value.sort((a, b) {
+          final yearCmp = a.year.compareTo(b.year);
+          return yearCmp != 0 ? yearCmp : a.month.compareTo(b.month);
+        });
+        if (monthsBack > 0 && entry.value.length > monthsBack) {
+          trends[entry.key] =
+              entry.value.sublist(entry.value.length - monthsBack);
+        }
+      }
+    } catch (e) {
+      AppLogger.e(
+        'PriceHistoryService: Error fetching price trends for $productId',
+        error: e,
       );
     }
 

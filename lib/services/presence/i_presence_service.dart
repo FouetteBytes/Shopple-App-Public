@@ -15,4 +15,5 @@ abstract class IPresenceService {
     String? itemId,
     String? details,
   });
+  Future<void> setManualStatus(String status);
 }

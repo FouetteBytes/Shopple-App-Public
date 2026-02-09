@@ -7,6 +7,7 @@ import 'package:shopple/services/category_service.dart';
 import 'package:shopple/services/product/recently_viewed_service.dart';
 import 'package:shopple/widgets/common/liquid_glass.dart';
 import 'package:shopple/widgets/product_request/product_request_sheet.dart';
+import 'package:shopple/bottom_sheets/bottom_sheets.dart';
 
 class EnhancedProductCard extends StatelessWidget {
   final ProductWithPrices productWithPrices;
@@ -30,66 +31,45 @@ class EnhancedProductCard extends StatelessWidget {
   });
 
   void _showReportOptions(BuildContext context, Product product) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => LiquidGlass(
-        borderRadius: 20,
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryText.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                'Suggest Product Edit',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primaryText,
-                ),
-              ),
-              const SizedBox(height: 20),
-              _buildReportOption(
-                context,
-                icon: Icons.info_outline,
-                title: 'Update Information',
-                subtitle: 'Suggest information corrections',
-                color: Colors.blue,
-                requestType: 'Update Information',
-                product: product,
-              ),
-              _buildReportOption(
-                context,
-                icon: Icons.price_change_outlined,
-                title: 'Update Price',
-                subtitle: 'Report price changes',
-                color: Colors.green,
-                requestType: 'Price Update',
-                product: product,
-              ),
-              _buildReportOption(
-                context,
-                icon: Icons.flag_outlined,
-                title: 'Report Error',
-                subtitle: 'Something is wrong',
-                color: Colors.orange,
-                requestType: 'Report Error',
-                product: product,
-              ),
-              const SizedBox(height: 10),
-            ],
-          ),
+    showAppBottomSheet(
+      Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 20),
+            _buildReportOption(
+              context,
+              icon: Icons.info_outline,
+              title: 'Update Information',
+              subtitle: 'Suggest information corrections',
+              color: Colors.blue,
+              requestType: 'Update Information',
+              product: product,
+            ),
+            _buildReportOption(
+              context,
+              icon: Icons.price_change_outlined,
+              title: 'Update Price',
+              subtitle: 'Report price changes',
+              color: Colors.green,
+              requestType: 'Price Update',
+              product: product,
+            ),
+            _buildReportOption(
+              context,
+              icon: Icons.flag_outlined,
+              title: 'Report Error',
+              subtitle: 'Something is wrong',
+              color: Colors.orange,
+              requestType: 'Report Error',
+              product: product,
+            ),
+            const SizedBox(height: 10),
+          ],
         ),
       ),
+      title: 'Suggest Product Edit',
     );
   }
 
@@ -112,14 +92,12 @@ class EnhancedProductCard extends StatelessWidget {
           child: InkWell(
             onTap: () {
               Navigator.pop(context);
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (context) => ProductRequestSheet(
+              showAppBottomSheet(
+                ProductRequestSheet(
                   initialRequestType: requestType,
                   preTaggedProduct: product,
                 ),
+                isScrollControlled: true,
               );
             },
             borderRadius: BorderRadius.circular(12),

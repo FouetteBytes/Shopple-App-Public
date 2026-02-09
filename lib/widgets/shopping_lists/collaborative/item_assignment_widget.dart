@@ -3,13 +3,14 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../models/shopping_lists/shopping_list_model.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
 import '../../../services/user/user_profile_stream_service.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
 import 'item_assignment_history_sheet.dart';
 import '../../unified_profile_avatar.dart';
 import '../../../services/user_service.dart';
 import '../../../services/shopping_lists/shopping_list_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../../common/liquid_glass.dart';
 import 'collaborators_manager_sheet.dart';
+import '../../common/liquid_snack.dart';
 
 /// Widget for displaying and managing item assignments
 class ItemAssignmentWidget extends StatelessWidget {
@@ -138,6 +139,23 @@ class _AssignedItemWidget extends StatelessWidget {
   final List<CollaboratorInfo> availableCollaborators;
   final VoidCallback? onAssignmentChanged;
 
+  String? _extractNameFromUserData(Map<String, dynamic>? data) {
+    if (data == null) return null;
+    final display = (data['displayName'] as String?)?.trim();
+    if (display != null && display.isNotEmpty) return display;
+    final first = (data['firstName'] as String?)?.trim();
+    final last = (data['lastName'] as String?)?.trim();
+    if (first != null && first.isNotEmpty) {
+      if (last != null && last.isNotEmpty) return '$first $last';
+      return first;
+    }
+    final name =
+        (data['name'] as String?)?.trim() ??
+        (data['fullName'] as String?)?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return null;
+  }
+
   const _AssignedItemWidget({
     required this.listId,
     required this.itemId,
@@ -149,7 +167,6 @@ class _AssignedItemWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assignedUserId = assignment.assignedToUserId;
-    // Best-effort collaborator lookup for avatar border/status, but name will be resolved via live stream
     final collaboratorFallback = availableCollaborators.firstWhere(
       (c) => c.userId == assignedUserId,
       orElse: () => CollaboratorInfo(
@@ -176,7 +193,6 @@ class _AssignedItemWidget extends StatelessWidget {
           children: [
             _AssigneeAvatar(collaborator: collaboratorFallback, size: 20),
             const SizedBox(width: 6),
-            // Resolve name live from profile stream with resilient fallbacks
             StreamBuilder<Map<String, dynamic>?>(
               stream: UserProfileStreamService.instance.watchUser(
                 assignedUserId,
@@ -189,15 +205,18 @@ class _AssignedItemWidget extends StatelessWidget {
                 final data =
                     snap.data ??
                     UserProfileStreamService.instance.getCached(assignedUserId);
-                if (data != null &&
-                    (data['displayName'] is String) &&
-                    (data['displayName'] as String).isNotEmpty) {
-                  name = data['displayName'];
+                final fromData = _extractNameFromUserData(data);
+                if (fromData != null &&
+                    fromData.isNotEmpty &&
+                    fromData != 'Unknown' &&
+                    fromData != 'User') {
+                  name = fromData;
                 } else {
                   final cached = UserService.maybeGet(assignedUserId);
                   if (cached != null &&
                       cached.displayName.isNotEmpty &&
-                      cached.displayName != 'Unknown') {
+                      cached.displayName != 'Unknown' &&
+                      cached.displayName != 'User') {
                     name = cached.displayName;
                   } else if (collaboratorFallback.displayName.isNotEmpty &&
                       collaboratorFallback.displayName != 'Unknown' &&
@@ -322,17 +341,17 @@ class ItemAssignmentSheet extends StatefulWidget {
     ItemAssignment? currentAssignment,
     VoidCallback? onAssigned,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ItemAssignmentSheet(
+    showAppBottomSheet(
+      ItemAssignmentSheet(
         listId: listId,
         itemId: itemId,
         availableCollaborators: availableCollaborators,
         currentAssignment: currentAssignment,
         onAssigned: onAssigned,
       ),
+      title: currentAssignment == null ? 'Assign Item' : 'Update Assignment',
+      isScrollControlled: true,
+      maxHeightFactor: 0.9,
     );
   }
 
@@ -363,78 +382,55 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return LiquidGlass(
-      borderRadius: 20,
-      enableBlur: true,
-      padding: const EdgeInsets.only(bottom: 10),
-      child: DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.56,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        builder: (context, controller) {
-          return CustomScrollView(
-            controller: controller,
-            slivers: [
-              const SliverToBoxAdapter(child: SizedBox(height: 8)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Text(
-                        widget.currentAssignment == null
-                            ? 'Assign Item'
-                            : 'Update Assignment',
-                        style: GoogleFonts.inter(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+    return SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: CustomScrollView(
+          slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: Row(
+                  children: [
+                    const Spacer(),
+                    StreamBuilder<ShoppingList?>(
+                      stream: ShoppingListService.shoppingListStream(
+                        widget.listId,
                       ),
-                      const Spacer(),
-                      StreamBuilder<ShoppingList?>(
-                        stream: ShoppingListService.shoppingListStream(
-                          widget.listId,
-                        ),
-                        builder: (context, snap) {
-                          final list = snap.data;
-                          final uid = FirebaseAuth.instance.currentUser?.uid;
-                          final canManage =
-                              list != null &&
-                              uid != null &&
-                              (uid == list.createdBy ||
-                                  (list
-                                          .collaborators[uid]
-                                          ?.permissions
-                                          .canManageMembers ??
-                                      false));
-                          if (!canManage) return const SizedBox.shrink();
-                          return TextButton.icon(
-                            onPressed: () => CollaboratorsManagerSheet.show(
-                              context,
-                              listId: widget.listId,
-                            ),
-                            icon: const Icon(
-                              Icons.lock_open,
-                              size: 18,
-                              color: Colors.white70,
-                            ),
-                            label: Text(
-                              'Permissions',
-                              style: GoogleFonts.inter(color: Colors.white70),
-                            ),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close, color: Colors.white),
-                      ),
-                    ],
-                  ),
+                      builder: (context, snap) {
+                        final list = snap.data;
+                        final uid = FirebaseAuth.instance.currentUser?.uid;
+                        final canManage =
+                            list != null &&
+                            uid != null &&
+                            (uid == list.createdBy ||
+                                (list
+                                        .collaborators[uid]
+                                        ?.permissions
+                                        .canManageMembers ??
+                                    false));
+                        if (!canManage) return const SizedBox.shrink();
+                        return TextButton.icon(
+                          onPressed: () => CollaboratorsManagerSheet.show(
+                            context,
+                            listId: widget.listId,
+                          ),
+                          icon: const Icon(
+                            Icons.lock_open,
+                            size: 18,
+                            color: Colors.white70,
+                          ),
+                          label: Text(
+                            'Permissions',
+                            style: GoogleFonts.inter(color: Colors.white70),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
+            ),
 
               if (widget.availableCollaborators.isNotEmpty)
                 SliverToBoxAdapter(
@@ -769,49 +765,47 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
                   ),
                 ),
 
-              if (widget.currentAssignment != null)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _isAssigning ? null : _removeAssignment,
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: Colors.redAccent),
-                              foregroundColor: Colors.redAccent,
-                            ),
-                            child: const Text('Remove assignment'),
+            if (widget.currentAssignment != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _isAssigning ? null : _removeAssignment,
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Colors.redAccent),
+                            foregroundColor: Colors.redAccent,
                           ),
+                          child: const Text('Remove assignment'),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _isAssigning ? null : _updateNotes,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blue,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: _isAssigning
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Update notes'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _isAssigning ? null : _updateNotes,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blue,
+                            foregroundColor: Colors.white,
                           ),
+                          child: _isAssigning
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Update notes'),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          );
-        },
-      ),
+              ),
+          ],
+        ),
     );
   }
 
@@ -837,7 +831,8 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
     if (fallback != null &&
         fallback.isNotEmpty &&
         fallback.toLowerCase() != 'unknown' &&
-        fallback.toLowerCase() != 'unknown user') {
+        fallback.toLowerCase() != 'unknown user' &&
+        fallback.toLowerCase() != 'user') {
       return fallback;
     }
 
@@ -845,7 +840,8 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
     final cached = UserService.maybeGet(userId);
     if (cached != null &&
         cached.displayName.isNotEmpty &&
-        cached.displayName != 'Unknown') {
+        cached.displayName != 'Unknown' &&
+        cached.displayName != 'User') {
       return cached.displayName;
     }
 
@@ -889,14 +885,13 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
       );
 
       if (mounted) {
+        LiquidSnack.success(title: 'Assigned', message: 'Item assigned successfully');
         Navigator.pop(context);
         widget.onAssigned?.call();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to assign item: $e')));
+        LiquidSnack.error(title: 'Error', message: 'Failed to assign item: $e');
       }
     } finally {
       if (mounted) setState(() => _isAssigning = false);
@@ -915,14 +910,13 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
       );
 
       if (mounted) {
+        LiquidSnack.success(title: 'Removed', message: 'Assignment removed');
         Navigator.pop(context);
         widget.onAssigned?.call();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to remove assignment: $e')),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Failed to remove assignment: $e');
       }
     } finally {
       if (mounted) setState(() => _isAssigning = false);
@@ -944,14 +938,13 @@ class _ItemAssignmentSheetState extends State<ItemAssignmentSheet> {
       );
 
       if (mounted) {
+        LiquidSnack.success(title: 'Updated', message: 'Notes updated successfully');
         Navigator.pop(context);
         widget.onAssigned?.call();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed to update notes: $e')));
+        LiquidSnack.error(title: 'Error', message: 'Failed to update notes: $e');
       }
     } finally {
       if (mounted) setState(() => _isAssigning = false);

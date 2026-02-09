@@ -8,6 +8,7 @@ import '../../widgets/search/search_result_tile.dart';
 import '../../widgets/common/liquid_glass.dart';
 
 import 'package:shopple/widgets/common/liquid_glass_button.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class AddFriendsScreen extends StatefulWidget {
   const AddFriendsScreen({super.key});
@@ -525,20 +526,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.check_circle, color: Colors.white, size: 20),
-                SizedBox(width: 10),
-                Text('Friend request sent!'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        LiquidSnack.success(title: 'Request Sent', message: 'Friend request sent!');
       }
     } catch (e) {
       // Revert cache on error
@@ -547,13 +535,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       });
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error sending friend request'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Error sending friend request');
       }
     }
   }
@@ -568,20 +550,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       await FriendService.acceptFriendRequestByUserId(userId);
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                Icon(Icons.celebration, color: Colors.white, size: 20),
-                SizedBox(width: 10),
-                Text('Friend request accepted!'),
-              ],
-            ),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-        );
+        LiquidSnack.success(title: 'Request Accepted', message: 'Friend request accepted!');
       }
     } catch (e) {
       // Revert cache on error
@@ -590,13 +559,7 @@ class _AddFriendsScreenState extends State<AddFriendsScreen> {
       });
       
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error accepting friend request'),
-            backgroundColor: Colors.red,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        LiquidSnack.error(title: 'Error', message: 'Error accepting friend request');
       }
     }
   }

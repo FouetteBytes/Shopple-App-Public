@@ -14,6 +14,7 @@ import 'package:shopple/widgets/common/liquid_glass.dart';
 import 'package:shopple/widgets/common/liquid_text_field.dart';
 import 'package:shopple/models/budget/budget_cadence.dart';
 import 'package:shopple/models/budget/budget_period.dart';
+import 'package:shopple/services/budget/realtime_budget_service.dart';
 import '../../services/shopping_lists/shopping_list_service.dart';
 import '../../services/shopping_lists/shopping_list_cache.dart';
 import '../../models/shopping_lists/shopping_list_model.dart';
@@ -27,6 +28,7 @@ import 'package:shopple/constants/shopping_list_icons.dart';
 import 'package:shopple/widgets/shopping_lists/components/shopping_list_icon_picker.dart';
 
 import 'package:shopple/widgets/shopping_lists/components/shopping_list_member_selector.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class CreateShoppingListSheet extends StatefulWidget {
   const CreateShoppingListSheet({super.key});
@@ -117,12 +119,13 @@ class _CreateShoppingListSheetState extends State<CreateShoppingListSheet> {
       );
 
       ShoppingListCache.instance.optimisticInsert(optimistic);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        LiquidSnack.success(title: 'Created', message: 'Shopping list created!');
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Failed: $e')));
+        LiquidSnack.error(title: 'Error', message: 'Failed: $e');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -256,6 +259,8 @@ class _CreateShoppingListSheetState extends State<CreateShoppingListSheet> {
                     color: accentColor,
                   ),
                 ),
+                const KbGap(10, minSize: 6),
+                _RemainingBudgetBanner(accentColor: accentColor),
                 if (_hasBudget) ...[
                   const KbGap(12, minSize: 8),
                   Text(
@@ -803,13 +808,9 @@ class _CreateShoppingListSheetState extends State<CreateShoppingListSheet> {
 
       if (friends.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'You have no friends to add. Add some friends first!',
-              ),
-              backgroundColor: Colors.orange,
-            ),
+          LiquidSnack.info(
+            title: 'No Friends',
+            message: 'You have no friends to add. Add some friends first!',
           );
         }
         return;
@@ -839,11 +840,9 @@ class _CreateShoppingListSheetState extends State<CreateShoppingListSheet> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading friends: $e'),
-            backgroundColor: Colors.red,
-          ),
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Error loading friends: $e',
         );
       }
     }
@@ -874,6 +873,123 @@ class _CreateShoppingListSheetState extends State<CreateShoppingListSheet> {
       default:
         return Icons.shopping_cart;
     }
+  }
+}
+
+/// Modern banner showing the user's remaining overall budget.
+/// Listens to [RealtimeBudgetService] so it updates live.
+class _RemainingBudgetBanner extends StatelessWidget {
+  const _RemainingBudgetBanner({required this.accentColor});
+
+  final Color accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<RealtimeBudgetState>(
+      valueListenable: RealtimeBudgetService.instance.stateNotifier,
+      builder: (context, state, _) {
+        final data = state.data;
+        if (!state.isReady || data == null || data.totalBudget <= 0) {
+          return const SizedBox.shrink();
+        }
+
+        final remaining = data.remaining;
+        final pct = (data.utilization * 100).clamp(0, 200).toInt();
+        final isOver = remaining < 0;
+        final statusColor = isOver
+            ? const Color(0xFFFF6B6B)
+            : pct > 80
+                ? Colors.orange
+                : accentColor;
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                statusColor.withValues(alpha: 0.12),
+                statusColor.withValues(alpha: 0.04),
+              ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: statusColor.withValues(alpha: 0.2),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isOver
+                      ? Icons.warning_amber_rounded
+                      : Icons.account_balance_wallet_rounded,
+                  color: statusColor,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Overall Budget',
+                      style: GoogleFonts.lato(
+                        color: Colors.white.withValues(alpha: 0.6),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      isOver
+                          ? 'Over by Rs ${remaining.abs().toStringAsFixed(0)}'
+                          : 'Rs ${remaining.toStringAsFixed(0)} remaining',
+                      style: GoogleFonts.lato(
+                        color: statusColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Mini progress ring
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CircularProgressIndicator(
+                      value: data.utilization.clamp(0.0, 1.0),
+                      strokeWidth: 3.5,
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                      valueColor: AlwaysStoppedAnimation(statusColor),
+                    ),
+                    Text(
+                      '$pct%',
+                      style: GoogleFonts.lato(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

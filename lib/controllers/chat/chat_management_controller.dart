@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shopple/services/chat/i_chat_repository.dart';
 import 'package:shopple/models/chat/chat_user_model.dart';
@@ -6,6 +8,8 @@ import 'package:stream_chat_flutter/stream_chat_flutter.dart';
 import 'package:shopple/utils/app_logger.dart';
 import 'package:shopple/services/friends/friend_service.dart';
 import 'package:shopple/controllers/chat/chat_session_controller.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
+import 'package:shopple/widgets/unified_profile_avatar.dart';
 
 /// Controller for managing chat operations like creating channels, searching users, etc.
 class ChatManagementController extends GetxController {
@@ -20,11 +24,13 @@ class ChatManagementController extends GetxController {
 
   // Reactive observables
   final RxList<Channel> _channels = <Channel>[].obs;
+  final RxList<Channel> _allChannels = <Channel>[].obs;
   final RxList<ChatUserModel> _searchResults = <ChatUserModel>[].obs;
   final RxBool _isLoading = false.obs;
   final RxBool _isSearching = false.obs;
   final RxString _errorMessage = ''.obs;
   final RxInt _totalUnreadCount = 0.obs;
+  final RxString _searchQuery = ''.obs;
 
   // Getters
   List<Channel> get channels => _channels;
@@ -69,12 +75,51 @@ class ChatManagementController extends GetxController {
           AppLogger.d('Received client notification event: $eventType');
           _channels.refresh(); // Trigger UI update
         }
+
+        // Show LiquidSnack notification for new incoming messages
+        if (eventType == 'notification.message_new' || eventType == 'message.new') {
+          _showChatMessageNotification(event);
+        }
       });
       AppLogger.d('Real-time client event listener setup complete');
     } catch (e) {
       AppLogger.w('Could not setup client event listener yet: $e');
       // Fallback: retry setup after a short delay
       Timer(const Duration(seconds: 2), _setupRealTimeUnreadCountListener);
+    }
+  }
+
+  /// Show a LiquidSnack notification with user avatar for an incoming message
+  void _showChatMessageNotification(Event event) {
+    try {
+      final message = event.message;
+      if (message == null) return;
+
+      // Don't notify for own messages
+      final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+      if (message.user?.id == currentUserId) return;
+
+      final senderName = message.user?.name ?? 'Someone';
+      final senderUserId = message.user?.id;
+      final messageText = message.text ?? (message.attachments.isNotEmpty ? '📎 Attachment' : 'New message');
+
+      LiquidSnack.chatMessage(
+        title: senderName,
+        message: messageText,
+        leadingWidget: senderUserId != null
+            ? UnifiedProfileAvatar(
+                userId: senderUserId,
+                radius: 20,
+                enableCache: true,
+              )
+            : const CircleAvatar(
+                radius: 20,
+                backgroundColor: Color(0xFF3A3A3A),
+                child: Icon(Icons.person, color: Colors.white70, size: 20),
+              ),
+      );
+    } catch (e) {
+      AppLogger.w('Failed to show chat message notification: $e');
     }
   }
 
@@ -126,7 +171,8 @@ class ChatManagementController extends GetxController {
       _channelsSubscription = _chatRepository.channelsThatTheUserIsIncluded
           .listen(
             (channels) {
-              _channels.value = channels;
+              _allChannels.value = channels;
+              _applySearchFilter();
               _updateUnreadCount(); // Update unread count when channels change
               _rebindChannelEventListeners(channels);
               _isLoading.value = false;
@@ -185,6 +231,33 @@ class ChatManagementController extends GetxController {
   Future<void> refreshChannels() async {
     AppLogger.d('Refreshing channels list');
     await _loadChannels();
+  }
+
+  /// Filter channels by search query (called from UI search bar)
+  void filterChannels(String query) {
+    _searchQuery.value = query.trim().toLowerCase();
+    _applySearchFilter();
+  }
+
+  /// Apply the current search filter to the channels list
+  void _applySearchFilter() {
+    if (_searchQuery.value.isEmpty) {
+      _channels.value = _allChannels;
+      return;
+    }
+    final q = _searchQuery.value;
+    _channels.value = _allChannels.where((channel) {
+      try {
+        final name = (channel.name ?? '').toLowerCase();
+        if (name.contains(q)) return true;
+        // Also search by member names
+        final members = channel.state?.members ?? [];
+        return members.any((m) =>
+          (m.user?.name ?? '').toLowerCase().contains(q));
+      } catch (_) {
+        return false;
+      }
+    }).toList();
   }
 
   /// Update total unread count from all channels
@@ -306,8 +379,8 @@ class ChatManagementController extends GetxController {
         _errorMessage.value = 'Failed to create group chat';
         return false;
       },
-      (_) {
-        AppLogger.d('Group chat created successfully');
+      (channel) {
+        AppLogger.d('Group chat created successfully: ${channel.id}');
         refreshChannels(); // Refresh the channels list
         return true;
       },

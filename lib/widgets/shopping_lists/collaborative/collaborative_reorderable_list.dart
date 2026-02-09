@@ -7,6 +7,7 @@ import '../../../models/shopping_lists/shopping_list_model.dart';
 import '../../unified_profile_avatar.dart';
 import '../../../services/shopping_lists/shopping_list_service.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
+import '../../common/liquid_snack.dart';
 
 class CollaborativeReorderableList extends StatefulWidget {
   final String listId;
@@ -204,19 +205,7 @@ class _CollaborativeReorderableListState
     if (mounted) {
       setState(() => _reordering = false);
       // Show a subtle toast to confirm reorder completion
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Items reordered'),
-          duration: const Duration(milliseconds: 1200),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.black.withValues(alpha: 0.85),
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-      );
+      LiquidSnack.success(title: 'Reordered', message: 'Items reordered');
     }
   }
 }

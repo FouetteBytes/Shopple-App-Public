@@ -4,11 +4,6 @@ import '../../values/values.dart';
 import '../common/liquid_glass.dart';
 import '../pattern_background/pattern_selection_grid.dart';
 
-/// Phase 4.2.B: Bottom Sheet Design
-/// Uses existing BottomSheetHolder and follows existing bottom sheet patterns
-/// Reuses existing header styling and close button design
-/// Maintains existing scrolling behavior and layout
-
 class PatternSelectionBottomSheet extends StatefulWidget {
   final ProfileBackgroundOption? currentBackground;
   final Function(ProfileBackgroundOption) onBackgroundSelected;

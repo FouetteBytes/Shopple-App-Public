@@ -12,6 +12,7 @@ import 'package:shopple/services/media/profile_picture_service.dart';
 import 'package:shopple/services/user/user_profile_stream_service.dart';
 import 'package:shopple/widgets/profile/pattern_background_preview.dart';
 import 'package:shopple/widgets/profile_picture_selector.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 import '../utils/app_logger.dart';
 
 /// Unified Profile Avatar Component with Smart Caching
@@ -629,11 +630,9 @@ class _UnifiedProfileAvatarState extends State<UnifiedProfileAvatar> {
           // Notify parent widget
           widget.onImageUpdated?.call();
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Profile picture updated successfully!'),
-              backgroundColor: AppColors.primaryAccentColor,
-            ),
+          LiquidSnack.success(
+            title: 'Success',
+            message: 'Profile picture updated successfully!',
           );
         }
       } else {
@@ -641,11 +640,9 @@ class _UnifiedProfileAvatarState extends State<UnifiedProfileAvatar> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to upload image: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Failed to upload image: ${e.toString()}',
         );
       }
     } finally {
@@ -770,12 +767,7 @@ class _UnifiedProfileAvatarState extends State<UnifiedProfileAvatar> {
           widget.onImageUpdated?.call();
           AppLogger.d('UnifiedProfileAvatar: Notified parent widget');
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Avatar updated successfully!'),
-              backgroundColor: AppColors.primaryAccentColor,
-            ),
-          );
+          LiquidSnack.success(title: 'Avatar Updated', message: 'Avatar updated successfully!');
         }
       } catch (e, st) {
         AppLogger.e(
@@ -784,12 +776,7 @@ class _UnifiedProfileAvatarState extends State<UnifiedProfileAvatar> {
           stackTrace: st,
         );
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Failed to update avatar: ${e.toString()}'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          LiquidSnack.error(title: 'Upload Failed', message: 'Failed to update avatar: ${e.toString()}');
         }
       } finally {
         if (mounted) {
@@ -817,21 +804,11 @@ class _UnifiedProfileAvatarState extends State<UnifiedProfileAvatar> {
         // Notify parent widget
         widget.onImageUpdated?.call();
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Profile picture removed successfully!'),
-            backgroundColor: AppColors.primaryAccentColor,
-          ),
-        );
+        LiquidSnack.success(title: 'Picture Removed', message: 'Profile picture removed successfully!');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to remove picture: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        LiquidSnack.error(title: 'Removal Failed', message: 'Failed to remove picture: ${e.toString()}');
       }
     } finally {
       if (mounted) {

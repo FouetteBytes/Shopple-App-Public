@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../services/shopping_lists/collaborative_shopping_list_service.dart';
+import '../../../bottom_sheets/bottom_sheets.dart';
 
 /// Google Docs-style active viewer avatars showing who's currently viewing the list
 class ActiveViewersWidget extends StatelessWidget {
@@ -202,29 +203,21 @@ class ActiveViewersDetailSheet extends StatelessWidget {
   const ActiveViewersDetailSheet({super.key, required this.listId});
 
   static void show(BuildContext context, String listId) {
-    showModalBottomSheet(
-      context: context,
+    showAppBottomSheet(
+      ActiveViewersDetailSheet(listId: listId),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => ActiveViewersDetailSheet(listId: listId),
+      maxHeightFactor: 0.7,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1A),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-      ),
-      child: Column(
+    return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           // Header
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Row(
               children: [
                 Text(
@@ -234,11 +227,6 @@ class ActiveViewersDetailSheet extends StatelessWidget {
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, color: Colors.white),
                 ),
               ],
             ),
@@ -315,7 +303,6 @@ class ActiveViewersDetailSheet extends StatelessWidget {
 
           const SizedBox(height: 20),
         ],
-      ),
     );
   }
 

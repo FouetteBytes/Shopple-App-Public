@@ -8,6 +8,7 @@ import 'package:shopple/services/product/recently_viewed_service.dart';
 import 'package:shopple/services/category_service.dart';
 import 'package:shopple/widgets/search/enhanced_product_card.dart' as list_card;
 import 'package:shopple/screens/modern_product_details_screen.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 /// Local-only Discover screen (repurposed from old personalized recommendations)
 class PersonalizedRecommendationsScreen extends StatefulWidget {
@@ -60,9 +61,7 @@ class _PersonalizedRecommendationsScreenState
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Failed to load content')));
+      LiquidSnack.error(title: 'Load Failed', message: 'Failed to load content');
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
@@ -75,9 +74,7 @@ class _PersonalizedRecommendationsScreenState
       await RecentlyViewedService.clear();
       if (!mounted) return;
       setState(() => _historyCleared = true);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Search history cleared')));
+        LiquidSnack.success(title: 'Cleared', message: 'Search history cleared');
       await _loadLocal();
     } finally {
       if (mounted) setState(() => _clearing = false);

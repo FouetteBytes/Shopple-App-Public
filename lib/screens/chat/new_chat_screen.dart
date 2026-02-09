@@ -8,6 +8,7 @@ import 'package:shopple/widgets/chat/modern_search_bar.dart';
 import 'package:shopple/widgets/dark_background/dark_radial_background.dart';
 import 'package:shopple/screens/chat/chat_conversation_screen.dart';
 import 'package:shopple/services/user/user_profile_stream_service.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class NewChatScreen extends StatefulWidget {
   const NewChatScreen({super.key});
@@ -234,22 +235,18 @@ class _NewChatScreenState extends State<NewChatScreen> {
         // Navigate to conversation
         Get.off(() => ChatConversationScreen(channel: channel));
       } else {
-        Get.snackbar(
-          'Error',
-          'Failed to start chat',
-          backgroundColor: AppColors.error,
-          colorText: Colors.white,
+        LiquidSnack.error(
+          title: 'Error',
+          message: 'Failed to start chat',
         );
       }
     } catch (e) {
       // Hide loading
       Get.back();
 
-      Get.snackbar(
-        'Error',
-        'Failed to start chat: $e',
-        backgroundColor: AppColors.error,
-        colorText: Colors.white,
+      LiquidSnack.error(
+        title: 'Error',
+        message: 'Failed to start chat: $e',
       );
     }
   }

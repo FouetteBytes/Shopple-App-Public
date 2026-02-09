@@ -2,6 +2,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter/material.dart';
 import '../values/values.dart';
 import 'package:shopple/utils/app_logger.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 enum PermissionType { camera, gallery, storage }
 
@@ -223,32 +224,7 @@ class AdvancedPermissionService {
 
   /// Show error notification using existing notification pattern.
   static void _showErrorNotification(BuildContext context, String message) {
-    // Using existing notification pattern from profile pages.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.error_outline, color: Colors.white, size: 20),
-            SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: Duration(seconds: 4),
-      ),
-    );
+    LiquidSnack.error(title: 'Permission Required', message: message);
   }
 
   // Helper methods for permission messages and icons.

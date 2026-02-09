@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shopple/controllers/auth_controller.dart';
 import 'package:shopple/controllers/contacts_controller.dart';
@@ -19,7 +18,7 @@ import 'package:shopple/services/auth/auth_service.dart';
 import 'package:shopple/services/user/user_state_service.dart';
 import 'package:shopple/services/user/user_tracking_service.dart';
 import 'package:shopple/utils/app_logger.dart';
-import 'package:shopple/values/values.dart';
+import 'package:shopple/widgets/common/liquid_snack.dart';
 
 class UserController extends GetxController {
   static UserController get instance => Get.find();
@@ -247,18 +246,14 @@ class UserController extends GetxController {
     try {
       _authController.isLoading.value = true;
       await _authService.sendEmailVerification();
-      Get.snackbar(
-        'Verification Sent',
-        'Please check your email for verification link',
-        backgroundColor: AppColors.primaryAccentColor,
-        colorText: Colors.white,
+      LiquidSnack.success(
+        title: 'Verification Sent',
+        message: 'Please check your email for verification link',
       );
     } catch (e) {
-      Get.snackbar(
-        'Verification Failed',
-        e.toString(),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+      LiquidSnack.error(
+        title: 'Verification Failed',
+        message: e.toString(),
       );
     } finally {
       _authController.isLoading.value = false;
@@ -290,11 +285,9 @@ class UserController extends GetxController {
         },
         verificationFailed: (FirebaseAuthException e) {
           _authController.isLoading.value = false;
-          Get.snackbar(
-            'Verification Failed',
-            e.message ?? 'Verification failed',
-            backgroundColor: Colors.red,
-            colorText: Colors.white,
+          LiquidSnack.error(
+            title: 'Verification Failed',
+            message: e.message ?? 'Verification failed',
           );
         },
         codeSent: (String verificationId, int? resendToken) {
@@ -302,11 +295,9 @@ class UserController extends GetxController {
           _isOtpSent.value = true;
           _authController.isLoading.value = false;
           _startOtpCountdown();
-          Get.snackbar(
-            'OTP Sent',
-            'Verification code sent to $phoneNumber',
-            backgroundColor: AppColors.primaryAccentColor,
-            colorText: Colors.white,
+          LiquidSnack.success(
+            title: 'OTP Sent',
+            message: 'Verification code sent to $phoneNumber',
           );
         },
         codeAutoRetrievalTimeout: (String verificationId) {
@@ -315,11 +306,9 @@ class UserController extends GetxController {
       );
     } catch (e) {
       _authController.isLoading.value = false;
-      Get.snackbar(
-        'Error',
-        e.toString(),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+      LiquidSnack.error(
+        title: 'Error',
+        message: e.toString(),
       );
     }
   }
@@ -334,11 +323,9 @@ class UserController extends GetxController {
       await _signInWithPhoneCredential(credential, _phoneNumber.value);
     } catch (e) {
       _authController.isLoading.value = false;
-      Get.snackbar(
-        'Verification Failed',
-        e.toString(),
-        backgroundColor: Colors.red,
-        colorText: Colors.white,
+      LiquidSnack.error(
+        title: 'Verification Failed',
+        message: e.toString(),
       );
     }
   }
@@ -360,11 +347,9 @@ class UserController extends GetxController {
         _authController.isLoading.value = false;
         _resetPhoneAuthState();
         await initializeUserTracking();
-        Get.snackbar(
-          'Success',
-          'Phone verification successful!',
-          backgroundColor: AppColors.primaryAccentColor,
-          colorText: Colors.white,
+        LiquidSnack.success(
+          title: 'Success',
+          message: 'Phone verification successful!',
         );
         await Future.delayed(Duration(milliseconds: 500));
         await navigateAfterAuth();
